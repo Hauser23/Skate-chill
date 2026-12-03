@@ -91,20 +91,58 @@ test('scenic right hills preserve the ground surface and join across chunks', ()
   for (const chunk of chunks) {
     const bank = chunk.getObjectByName('terrain-right').geometry.getAttribute('position');
     const scenic = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
-    const row = 10 * 11;
-    assert.ok(scenic.getY(row + 10) > bank.getY(row + 10));
-    assert.ok(scenic.getY(row + 10) - scenic.getY(row) < 5);
+    const row = 10 * 21;
+    assert.ok(scenic.getY(row + 20) > bank.getY(row + 20));
+    assert.ok(scenic.getY(row + 20) - scenic.getY(row) < 5);
     const next = chunks.find((other) => other.userData.index === chunk.userData.index + 1);
     if (!next) continue;
     const hill = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
     const nextHill = next.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
-    for (let col = 0; col <= 10; col++) {
-      const last = CHUNK_LENGTH / 2 * 11 + col;
+    for (let col = 0; col <= 20; col++) {
+      const last = CHUNK_LENGTH * 21 + col;
       assert.ok(Math.abs(hill.getX(col) - nextHill.getX(last)) < 0.001);
       assert.ok(Math.abs(hill.getY(col) - nextHill.getY(last)) < 0.001);
       assert.ok(Math.abs(hill.getZ(col) - nextHill.getZ(last)) < 0.001);
     }
   }
+});
+
+test('smooth hills join across chunk boundaries and recycle far ahead without changing collision', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const chunks = scene.children.filter((child) => child.name === 'road-chunk');
+  const original = new Map(chunks.map((chunk) => [chunk, chunk.userData.index]));
+  const z = -0.001;
+  const collision = world.sampleGround(roadCenter(z) - 25, z);
+  const recycled = chunks.find((chunk) => chunk.userData.index !== original.get(chunk));
+  assert.ok(recycled);
+  assert.ok(recycled.userData.index * CHUNK_LENGTH <= z - 640);
+  assert.equal(scene.children.filter((child) => child.name === 'road-chunk').length, chunks.length);
+
+  for (const chunk of chunks) {
+    const next = chunks.find((other) => other.userData.index === chunk.userData.index + 1);
+    if (!next) continue;
+    for (const name of ['terrain-left', 'terrain-right', 'scenic-right-hill']) {
+      const currentGeometry = chunk.getObjectByName(name).geometry;
+      const nextGeometry = next.getObjectByName(name).geometry;
+      for (const attribute of ['position', 'normal']) {
+        const current = currentGeometry.getAttribute(attribute);
+        const adjacent = nextGeometry.getAttribute(attribute);
+        for (let col = 0; col <= 20; col++) {
+          const last = CHUNK_LENGTH * 21 + col;
+          for (let axis = 0; axis < 3; axis++) {
+            assert.ok(Math.abs(current.getComponent(col, axis) - adjacent.getComponent(last, axis)) < 0.001);
+          }
+        }
+      }
+    }
+  }
+  world.update(0, 0, -4000, 0);
+  const restored = world.sampleGround(roadCenter(z) - 25, z);
+  assert.ok(Math.abs(restored.height - collision.height) < 0.0001);
+  assert.ok(restored.normal.distanceTo(collision.normal) < 0.0001);
 });
 
 test('chunks reuse textured terrain and palms over long journeys without grass meshes', () => {
@@ -147,7 +185,7 @@ test('distant palms disappear and reappear beside recycled terrain', () => {
       .filter((child) => child.name === 'road-chunk')
       .flatMap((chunk) => chunk.children.filter((child) => child.name === 'roadside-palm'));
     const near = palms.filter((palm) => Math.abs(palm.position.z - z) < 40);
-    const distant = palms.filter((palm) => Math.abs(palm.position.z - z) > 85);
+    const distant = palms.filter((palm) => Math.abs(palm.position.z - z) >= 180);
     assert.ok(near.length > 0 && near.every((palm) => palm.visible));
     assert.ok(distant.length > 0 && distant.every((palm) => !palm.visible));
   }

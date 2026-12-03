@@ -242,33 +242,35 @@ function hillHeight(distance, z, side) {
   return roadHeight(z) - 0.025 + foothill * relief + ridge * (8.5 + rock);
 }
 
-function surfaceHeight(distance, z, side) {
-  const step = side < 0 ? 2.8 : 2;
-  const column = (distance - 9) / step;
-  const d0 = 9 + Math.floor(column) * step;
-  const z0 = Math.ceil(z / 2) * 2;
-  const x = column - Math.floor(column), t = (z0 - z) / 2;
-  const a = hillHeight(d0, z0, side), b = hillHeight(d0 + step, z0, side);
-  const c = hillHeight(d0, z0 - 2, side), d = hillHeight(d0 + step, z0 - 2, side);
+function palmGroundHeight(distance, z) {
+  const column = (distance - 9) / 1.4;
+  const d0 = 9 + Math.floor(column) * 1.4;
+  const z0 = Math.ceil(z);
+  const x = column - Math.floor(column), t = z0 - z;
+  const a = hillHeight(d0, z0, -1), b = hillHeight(d0 + 1.4, z0, -1);
+  const c = hillHeight(d0, z0 - 1, -1), d = hillHeight(d0 + 1.4, z0 - 1, -1);
   return x + t <= 1 ? a + x * (b - a) + t * (c - a) : b * (1 - t) + c * (1 - x) + d * (x + t - 1);
 }
 
-function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false) {
-  const vertices = [], uvs = [], indices = [], colors = [], reliefs = [];
-  const rows = CHUNK_LENGTH / 2, columns = 10;
+function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false, detailed = false) {
+  const vertices = [], uvs = [], indices = [], colors = [], reliefs = [], normals = [];
+  const rows = detailed ? CHUNK_LENGTH : CHUNK_LENGTH / 2;
+  const columns = detailed ? 20 : 10;
+  const heightAt = (distance, z) => decorative
+    ? roadHeight(z) + (hillHeight(distance, z, -1) - roadHeight(z)) * 0.18
+    : hillHeight(distance, z, side);
   for (let i = 0; i <= rows; i++) {
     const z = zStart + (zEnd - zStart) * i / rows;
     for (let j = 0; j <= columns; j++) {
-      const distance = 9 + j * (side < 0 ? 2.8 : 2);
-      const height = decorative
-        ? roadHeight(z) + (hillHeight(distance, z, -1) - roadHeight(z)) * 0.18
-        : hillHeight(distance, z, side);
+      const distance = 9 + j * (side < 0 ? 28 : 20) / columns;
+      const height = heightAt(distance, z);
       vertices.push(roadCenter(z) + side * distance, height, z);
       reliefs.push(side < 0 || decorative ? height - roadHeight(z) : 0);
       uvs.push(distance / 5, z / 5);
-      const rock = side < 0 ? smoothstep((j - 1) / 3) : 0;
-      const shade = 0.72 + 0.12 * Math.sin(z * 0.16 + j * 2.1) + 0.08 * Math.sin(z * 0.37 - j) -
-        rock * 0.12 * (0.5 + 0.5 * Math.sin(j * 2.4 + z * 0.035));
+      const column = j * 10 / columns;
+      const rock = side < 0 ? smoothstep((column - 1) / 3) : 0;
+      const shade = 0.72 + 0.12 * Math.sin(z * 0.16 + column * 2.1) + 0.08 * Math.sin(z * 0.37 - column) -
+        rock * 0.12 * (0.5 + 0.5 * Math.sin(column * 2.4 + z * 0.035));
       const patch = Math.sin(z * 0.055 + distance * 0.21) + 0.6 * Math.sin(z * 0.12 - distance * 0.13);
       const vegetation = smoothstep((patch + 0.75) / 1.25) * smoothstep((distance - 9) / 5);
       colors.push(
@@ -276,6 +278,15 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false) 
         shade * THREE.MathUtils.lerp(0.92 - rock * 0.13, 1.0, vegetation),
         shade * THREE.MathUtils.lerp(0.78 - rock * 0.12, 0.13, vegetation),
       );
+      if (detailed) {
+        const step = 0.1;
+        const across = (heightAt(distance + step, z) - heightAt(distance - step, z)) / (2 * step);
+        const along = (heightAt(distance, z + step) - heightAt(distance, z - step)) / (2 * step);
+        const bend = (roadCenter(z + step) - roadCenter(z - step)) / (2 * step);
+        const nx = -side * across, nz = -along + side * across * bend;
+        const length = Math.hypot(nx, 1, nz);
+        normals.push(nx / length, 1 / length, nz / length);
+      }
       if (i < rows && j < columns) {
         const n = i * (columns + 1) + j;
         if (side < 0) indices.push(n, n + columns + 1, n + 1, n + 1, n + columns + 1, n + columns + 2);
@@ -290,6 +301,11 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false) 
     scene.add(mesh);
   }
   updateGeometry(mesh.geometry, vertices, uvs, indices, colors);
+  if (detailed) {
+    const normal = mesh.geometry.getAttribute('normal');
+    normal.array.set(normals);
+    normal.needsUpdate = true;
+  }
   const relief = mesh.geometry.getAttribute('relief');
   if (relief) {
     relief.array.set(reliefs);
@@ -313,13 +329,13 @@ function makePalm(x, z, height, index) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vPalmZ;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float palmFade = 1.0 - smoothstep(50.0, 85.0, abs(cameraPosition.z - vPalmZ));
+        float palmFade = 1.0 - smoothstep(120.0, 180.0, abs(cameraPosition.z - vPalmZ));
         float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (palmFade <= dither) discard;`);
   };
   trunkMaterial.onBeforeCompile = fadePalm;
   leafMaterial.onBeforeCompile = fadePalm;
-  const trunkGeometry = new THREE.CylinderGeometry(0.09, 0.17, height, 8, 24);
+  const trunkGeometry = new THREE.CylinderGeometry(0.12, 0.20, height, 10, 32);
   const trunkPositions = trunkGeometry.getAttribute('position');
   const bark = [];
   for (let i = 0; i < trunkPositions.count; i++) {
@@ -336,28 +352,32 @@ function makePalm(x, z, height, index) {
   crown.position.set(-height * 0.04, height, 0);
   palm.add(crown);
   const fronds = [];
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 25; i++) {
     const vertices = [], indices = [];
-    const length = i < 10 ? 3.3 : 2.45;
+    const tier = i < 10 ? 0 : i < 18 ? 1 : 2;
+    const length = tier === 0 ? 3.4 : tier === 1 ? 2.75 : 2.15;
+    const rise = tier === 0 ? 1.15 : tier === 1 ? 1.6 : 0.35;
+    const droop = tier === 0 ? 1.7 : tier === 1 ? 0.9 : 2.0;
+    const frondY = (t) => rise * Math.sin(t * Math.PI) - t * t * droop;
     for (let j = 0; j <= 16; j++) {
       const t = j / 16;
-      const width = (1 - t) * 0.045;
-      const y = 0.85 * Math.sin(t * Math.PI) - t * t * 1.25;
+      const width = (1 - t) * 0.05;
+      const y = frondY(t);
       vertices.push(-width, y, t * length, width, y, t * length);
       if (j < 16) {
         const n = j * 2;
         indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
       }
     }
-    for (let j = 1; j <= 20; j++) {
-      const t = j / 22;
-      const y = 0.85 * Math.sin(t * Math.PI) - t * t * 1.25;
-      const width = Math.sin(t * Math.PI) * (0.76 + 0.08 * Math.sin(j * 2.3 + i));
-      const drop = 0.15 + 0.4 * t;
+    for (let j = 1; j <= 28; j++) {
+      const t = j / 30;
+      const y = frondY(t);
+      const width = Math.pow(Math.sin(t * Math.PI), 0.7) * (0.82 + 0.08 * Math.sin(j * 2.3 + i));
+      const drop = 0.22 + 0.48 * t;
       const first = vertices.length / 3;
       vertices.push(
-        0, y, t * length, -width, y - drop, t * length + 0.22, 0, y, t * length + 0.14,
-        0, y, t * length, 0, y, t * length + 0.14, width, y - drop, t * length + 0.22,
+        0, y, t * length, -width, y - drop, t * length + 0.24, 0, y, t * length + 0.18,
+        0, y, t * length, 0, y, t * length + 0.18, width, y - drop, t * length + 0.24,
       );
       indices.push(first, first + 1, first + 2, first + 3, first + 4, first + 5);
     }
@@ -365,8 +385,7 @@ function makePalm(x, z, height, index) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    geometry.rotateY(i * Math.PI * 2 / 10 + index * 0.3);
-    if (i >= 10) geometry.rotateX(-0.3);
+    geometry.rotateY(i * 2.399963 + index * 0.3);
     fronds.push(geometry);
   }
   const crownGeometry = mergeGeometries(fronds);
@@ -432,12 +451,12 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   const dirt = new THREE.MeshStandardMaterial({ color: '#c4ae8e', map: ground, roughness: 1 });
   const hillMaterial = dirt.clone();
   hillMaterial.vertexColors = true;
-  hillMaterial.flatShading = true;
+  hillMaterial.flatShading = false;
   hillMaterial.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float relief;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed.y -= relief * smoothstep(75.0, 230.0, abs(cameraPosition.z - transformed.z));`);
+        transformed.y -= relief * smoothstep(140.0, 300.0, abs(cameraPosition.z - transformed.z));`);
   };
   const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);
@@ -461,7 +480,12 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
     }));
     const bank = terrain(group, -1, zStart, zEnd, hillMaterial);
     const rightBank = terrain(group, 1, zStart, zEnd, hillMaterial);
-    const rightHill = terrain(group, 1, zStart, zEnd, hillMaterial, undefined, true);
+    bank.name = 'collision-left';
+    rightBank.name = 'collision-right';
+    bank.visible = rightBank.visible = false;
+    const leftScenery = terrain(group, -1, zStart, zEnd, hillMaterial, undefined, false, true);
+    const rightScenery = terrain(group, 1, zStart, zEnd, hillMaterial, undefined, false, true);
+    const rightHill = terrain(group, 1, zStart, zEnd, hillMaterial, undefined, true, true);
     const palms = [];
     for (let i = 0; i < 4; i++) {
       const palm = palmTemplate.clone();
@@ -471,27 +495,31 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
     const lamp = streetlightTemplate.clone();
     group.add(lamp);
     scene.add(group);
-    const chunk = { group, strips, rightHill, palms, lamp,
+    const chunk = { group, strips, leftScenery, rightScenery, rightHill, palms, lamp,
       roads: [strips[0].mesh, strips[5].mesh, strips[6].mesh], banks: [bank, rightBank] };
-    updateChunk(chunk, index);
+    updateChunk(chunk, index, true);
     return chunk;
   }
 
-  function updateChunk(chunk, index) {
+  function updateChunk(chunk, index, initialized = false) {
     chunk.group.userData.index = index;
     const zStart = (index + 1) * CHUNK_LENGTH;
     const zEnd = index * CHUNK_LENGTH;
-    for (const { left, right, offset, mesh } of chunk.strips) {
-      stripGeometry(left, right, zStart, zEnd, offset, mesh.geometry);
+    if (!initialized) {
+      for (const { left, right, offset, mesh } of chunk.strips) {
+        stripGeometry(left, right, zStart, zEnd, offset, mesh.geometry);
+      }
+      terrain(chunk.group, -1, zStart, zEnd, hillMaterial, chunk.banks[0]);
+      terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.banks[1]);
+      terrain(chunk.group, -1, zStart, zEnd, hillMaterial, chunk.leftScenery, false, true);
+      terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.rightScenery, false, true);
+      terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.rightHill, true, true);
     }
-    terrain(chunk.group, -1, zStart, zEnd, hillMaterial, chunk.banks[0]);
-    terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.banks[1]);
-    terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.rightHill, true);
     for (let i = 0; i < chunk.palms.length; i++) {
       const z = zEnd + 10 + i * 19;
       const distance = 16 + ((Math.abs(index * 4 + i) % 3) * 3);
       const palm = chunk.palms[i];
-      palm.position.set(roadCenter(z) - distance, surfaceHeight(distance, z, -1), z);
+      palm.position.set(roadCenter(z) - distance, palmGroundHeight(distance, z), z);
       palm.userData.baseHeight = palm.position.y;
       palm.userData.relief = palm.position.y - roadHeight(z);
       palm.userData.baseScaleY = 0.85 + (Math.abs(index + i) % 4) * 0.1;
@@ -507,7 +535,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
     const center = chunkIndex(z);
     if (center === currentChunk) return;
     currentChunk = center;
-    const min = center - 5, max = center + 2;
+    const min = center - 9, max = center + 2;
     const available = [];
     for (const [index, chunk] of chunks) {
       if (index >= min && index <= max) continue;
@@ -550,9 +578,9 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
           const distance = Math.abs(z - palm.position.z);
-          const fade = smoothstep((distance - 75) / 155);
+          const fade = smoothstep((distance - 140) / 160);
           palm.position.y = palm.userData.baseHeight - palm.userData.relief * fade;
-          palm.visible = distance < 85;
+          palm.visible = distance < 180;
         }
       }
       sunGlow.position.set(x + 21, y + 23, z - 298);
