@@ -19,6 +19,53 @@ export function pushFootOffset(phase) {
   }
 }
 
+function stabilizePantsSkin(pants) {
+  const { position, skinIndex, skinWeight } = pants.geometry.attributes;
+  const pelvis = pants.skeleton.bones.findIndex((bone) => bone.name === 'pelvis');
+  if (pelvis < 0 || !position || !skinIndex || !skinWeight) throw new Error('Missing pants skin or pelvis joint');
+  // The crotch seam is weighted to both thighs; bias it toward the pelvis to prevent tearing.
+  for (let i = 0; i < position.count; i++) {
+    const blend = THREE.MathUtils.smoothstep(position.getY(i), 0.76, 0.84) *
+      (1 - THREE.MathUtils.smoothstep(Math.abs(position.getX(i)), 0.1, 0.14));
+    if (!blend) continue;
+    let pelvisSlot = -1;
+    for (let j = 0; j < 4; j++) if (skinIndex.getComponent(i, j) === pelvis) pelvisSlot = j;
+    if (pelvisSlot < 0) continue;
+    let transferred = 0;
+    for (let j = 0; j < 4; j++) {
+      if (j === pelvisSlot || !pants.skeleton.bones[skinIndex.getComponent(i, j)].name.startsWith('thigh_')) continue;
+      const weight = skinWeight.getComponent(i, j);
+      transferred += weight * blend;
+      skinWeight.setComponent(i, j, weight * (1 - blend));
+    }
+    skinWeight.setComponent(i, pelvisSlot, skinWeight.getComponent(i, pelvisSlot) + transferred);
+  }
+  skinWeight.needsUpdate = true;
+}
+
+function addCap(head, model) {
+  const hair = model.getObjectByName('short01');
+  if (!hair) throw new Error('Missing skater hair for cap placement');
+  const bounds = new THREE.Box3().setFromObject(hair);
+  const center = bounds.getCenter(new THREE.Vector3());
+  center.y = bounds.max.y - 0.045;
+  const cap = new THREE.Group();
+  head.add(cap);
+  cap.position.copy(head.worldToLocal(center));
+  cap.quaternion.copy(head.getWorldQuaternion(new THREE.Quaternion()).invert()
+    .multiply(model.getWorldQuaternion(new THREE.Quaternion())));
+  const scale = head.getWorldScale(new THREE.Vector3());
+  cap.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z);
+  const material = new THREE.MeshStandardMaterial({ color: '#202b26', roughness: 0.9 });
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), material);
+  crown.scale.set(0.095, 0.075, 0.108);
+  const brim = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), material);
+  brim.scale.set(0.09, 0.008, 0.07);
+  brim.position.set(0, 0, -0.105);
+  cap.add(crown, brim);
+  cap.name = 'skater-cap';
+}
+
 export function createSkater(person, board, wind) {
   const root = new THREE.Group();
   const manualPivot = new THREE.Group();
@@ -33,22 +80,47 @@ export function createSkater(person, board, wind) {
     if (!object.isMesh) return;
     object.castShadow = true;
     object.receiveShadow = true;
+    if (object.name === 'male_casualsuit02_2') stabilizePantsSkin(object);
     if (object.name === 'Phone') object.visible = false;
     for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
       if (mat.name === 'Sam | original top') {
-        mat.color.set('#e5d6bd');
+        mat.color.set('#b9bdbe');
+        mat.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {\n garmentPosition = position;')
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+              float looseFit = 1.0 - smoothstep(1.18, 1.48, position.y);
+              transformed.xz += position.xz * looseFit * 0.1;`);
+          shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {')
+            .replace('#include <color_fragment>', `#include <color_fragment>
+              float bareArm = smoothstep(0.315, 0.32, abs(garmentPosition.x));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.38, 0.29), bareArm);
+              vec2 art = vec2(garmentPosition.x, garmentPosition.y - 1.32) / 0.085;
+              float diamond = abs(abs(art.x) + abs(art.y) - 0.85);
+              float circle = abs(length(art) - 0.42);
+              float emblem = (1.0 - smoothstep(0.025, 0.045, min(diamond, circle))) *
+                (1.0 - smoothstep(-0.06, -0.04, garmentPosition.z));
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.09, 0.09), emblem * 0.8);`);
+        };
         addCharacterWind(mat, wind, 'top');
       }
       if (mat.name === 'Sam | original bottom') {
-        mat.color.set('#b5a68d');
+        mat.color.set('#252627');
         mat.onBeforeCompile = (shader) => {
           shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {\n garmentPosition = position;');
-          shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {');
-          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-            float checker = mod(floor((garmentPosition.x + garmentPosition.z) * 28.0) + floor(garmentPosition.y * 28.0), 2.0);
-            diffuseColor.rgb *= mix(0.25, 1.0, checker);`);
+          shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {')
+            .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (garmentPosition.y < 0.16) discard;');
         };
         addCharacterWind(mat, wind, 'bottom');
+      }
+      if (mat.name === 'Original dark ankle lining') mat.color.set('#e2e2df');
+      if (mat.name === 'Sam | anatomical body.shoes01') {
+        mat.map = null;
+        mat.color.set('#25282a');
+        mat.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float shoeHeight;\nvoid main() {\n shoeHeight = position.y;');
+          shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float shoeHeight;\nvoid main() {')
+            .replace('#include <color_fragment>', '#include <color_fragment>\nif (shoeHeight < 0.025) diffuseColor.rgb = vec3(0.8);');
+        };
       }
       if (object.name === 'short01') addCharacterWind(mat, wind, 'hair');
     }
@@ -94,6 +166,7 @@ export function createSkater(person, board, wind) {
   const headForward = new THREE.Vector3();
   const boardUp = new THREE.Vector3(0, 1, 0);
   root.updateMatrixWorld(true);
+  if (model.getObjectByName('short01')) addCap(joints.head, model);
   const deckRotation = deck.getWorldQuaternion(new THREE.Quaternion()).invert();
   const footRotations = new Map([joints.leftFoot, joints.rightFoot].map((foot) => [
     foot, deckRotation.clone().multiply(foot.getWorldQuaternion(new THREE.Quaternion())),
@@ -135,7 +208,7 @@ export function createSkater(person, board, wind) {
     ankle(calf, end);
     aimJoint(calf, end, ankleTarget);
   };
-  const placeFoot = (thigh, calf, foot, truck, offset, phase) => {
+  const placeFoot = (thigh, calf, foot, truck, offset) => {
     ankle(calf, ankleOffset);
     foot.getWorldPosition(footPosition);
     ankleOffset.sub(footPosition);
@@ -149,12 +222,7 @@ export function createSkater(person, board, wind) {
     aimLegAt(thigh, calf, target);
     foot.position.copy(foot.parent.worldToLocal(footTarget));
     foot.parent.getWorldQuaternion(parentRotation).invert();
-    let footYaw = (c.pushYaw - c.rideYaw) * pushStance;
-    if (offset) {
-      const blend = THREE.MathUtils.smoothstep(phase, 0, 0.2) * (1 - THREE.MathUtils.smoothstep(phase, 0.82, 1));
-      footYaw += c.pushFootForwardYaw * blend;
-    }
-    rotation.setFromAxisAngle(boardUp, footYaw);
+    rotation.setFromAxisAngle(boardUp, (c.pushYaw - c.rideYaw) * pushStance);
     deck.getWorldQuaternion(partialRotation).multiply(rotation).multiply(footRotations.get(foot));
     foot.quaternion.copy(parentRotation.multiply(partialRotation));
     model.updateWorldMatrix(true, true);
@@ -243,7 +311,7 @@ export function createSkater(person, board, wind) {
         model.updateWorldMatrix(true, true);
       }
       placeFoot(joints.leftThigh, joints.leftCalf, joints.leftFoot, c.frontTruck);
-      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck, push > 0 ? pushFootOffset(pushPhase) : null, pushPhase);
+      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck, push > 0 ? pushFootOffset(pushPhase) : null);
     },
   };
 }

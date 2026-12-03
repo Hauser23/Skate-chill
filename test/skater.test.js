@@ -171,7 +171,8 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   loader.register(() => ({ name: 'test-textures', loadTexture: () => Promise.resolve(new THREE.Texture()) }));
   const data = await readFile(new URL('../public/assets/person.glb', import.meta.url));
   const person = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
-  const skater = createSkater(person, { scene: new THREE.Group() }, createWind());
+  const board = { scene: new THREE.Group() };
+  const skater = createSkater(person, board, createWind());
   const pants = person.scene.getObjectByName('male_casualsuit02_2');
   const count = pants.geometry.attributes.position.count;
   const indices = pants.geometry.index;
@@ -179,10 +180,15 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   pants.skeleton.update();
   const rest = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
   const player = { charge: 0, charging: false, speed: 5, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
-  const rearFoot = person.scene.getObjectByName('foot_r');
-  const footForward = new THREE.Vector3(0, 0, 1)
-    .applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()))
-    .applyQuaternion(rearFoot.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const cap = person.scene.getObjectByName('skater-cap');
+  assert.equal(cap.parent, person.scene.getObjectByName('head'));
+  const feet = ['foot_l', 'foot_r'].map((name) => {
+    const foot = person.scene.getObjectByName(name);
+    const forward = new THREE.Vector3(0, 0, 1)
+      .applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()))
+      .applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()).invert());
+    return { foot, forward };
+  });
   for (const pose of [
     { charging: false, charge: 0, pushTimer: 0, manual: 0, turn: 0, landing: 0, grounded: true, maxStretch: 3.2 },
     { charging: true, charge: config.physics.maxChargeTime, maxStretch: 4 },
@@ -223,9 +229,15 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   player.pushTimer = config.physics.pushInterval * (1 - config.physics.pushContactPhase);
   for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
   skater.root.updateMatrixWorld(true);
-  const toeDirection = footForward.clone().applyQuaternion(rearFoot.getWorldQuaternion(new THREE.Quaternion()));
   const travelDirection = new THREE.Vector3(0, 0, -1).applyQuaternion(skater.root.getWorldQuaternion(new THREE.Quaternion()));
-  assert.ok(toeDirection.dot(travelDirection) > 0.99, 'pushing foot should point along the direction of travel');
+  assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()))
+    .dot(travelDirection) > 0.98, 'body should face forward while pushing');
+  for (const { foot, forward } of feet) {
+    const toeDirection = forward.clone().applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()));
+    assert.ok(toeDirection.dot(travelDirection) > 0.99, `${foot.name} should point forward while pushing`);
+  }
+  const frontTruck = board.scene.localToWorld(new THREE.Vector3(config.character.frontTruck, config.character.footHeight, 0));
+  assert.ok(feet[0].foot.getWorldPosition(new THREE.Vector3()).distanceTo(frontTruck) < 1e-6);
   for (const speed of [5, 50 / 3.6]) {
     player.speed = speed;
     for (let i = 0; i < 44; i++) {
@@ -236,6 +248,19 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
         const ankle = person.scene.getObjectByName(`calf_${side}`).localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
         const foot = person.scene.getObjectByName(`foot_${side}`).getWorldPosition(new THREE.Vector3());
         assert.ok(ankle.distanceTo(foot) < 0.055, `${side} ankle separates during push at frame ${i}, speed ${speed}`);
+      }
+      if (i % 5 === 0) {
+        pants.skeleton.update();
+        const current = Array.from({ length: count }, (_, vertex) => pants.getVertexPosition(vertex, new THREE.Vector3()));
+        for (let edge = 0; edge < indices.count; edge += 3) {
+          for (let j = 0; j < 3; j++) {
+            const a = indices.getX(edge + j), b = indices.getX(edge + (j + 1) % 3);
+            const length = rest[a].distanceTo(rest[b]);
+            if (length > 0.008) {
+              assert.ok(current[a].distanceTo(current[b]) / length < 4, `pants stretch during push at frame ${i}, speed ${speed}`);
+            }
+          }
+        }
       }
     }
   }

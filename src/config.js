@@ -34,10 +34,9 @@ export const config = {
     poseResponse: 10,
     takeoffResponse: 18,
     rideYaw: Math.PI * 0.5,
-    pushYaw: Math.PI * 0.51,
+    pushYaw: Math.PI,
     rideTorsoYaw: 0.38,
-    pushTorsoYaw: 0.65,
-    pushFootForwardYaw: Math.PI / 2,
+    pushTorsoYaw: 0,
     pushStanceResponse: 14,
     pushWeightForward: 0.02,
     pushWeightSide: 0.06,
@@ -83,6 +82,9 @@ export const config = {
       [0.88, 0.14, 0.08, 0.12],
       [1, 0, 0, 0],
     ],
+  },
+  road: {
+    descent: 0.035,
   },
   background: {
     cloudDrift: 0.002,
