@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addGrassWind } from './wind.js';
+import { config } from './config.js';
 import { CHUNK_LENGTH, chunkIndex, roadCenter, roadHeight } from './road.js';
 
 const roadWidth = 12;
@@ -84,6 +85,75 @@ function makeSunGlow() {
   }));
   glow.frustumCulled = false;
   return glow;
+}
+
+function makeDistantHills() {
+  const hills = new THREE.Group();
+  hills.name = 'distant-hills';
+  for (const [radius, height, color] of [[420, 17, '#796f73'], [520, 25, '#8e8181']]) {
+    const vertices = [], fades = [], indices = [];
+    const segments = 256;
+    for (let i = 0; i <= segments; i++) {
+      const angle = i * Math.PI * 2 / segments;
+      const ridge = height * (0.42 + 0.2 * Math.sin(angle * 9 + radius) + 0.16 * Math.sin(angle * 23) + 0.08 * Math.sin(angle * 37));
+      const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
+      vertices.push(x, -18, z, x, ridge, z);
+      fades.push(0, 1);
+      if (i < segments) {
+        const n = i * 2;
+        indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setAttribute('fade', new THREE.Float32BufferAttribute(fades, 1));
+    geometry.setIndex(indices);
+    hills.add(new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(color) } },
+      side: THREE.DoubleSide, transparent: true, depthWrite: false,
+      vertexShader: `attribute float fade;
+        varying float vFade;
+        void main() {
+          vFade = fade;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `uniform vec3 color;
+        varying float vFade;
+        void main() {
+          gl_FragColor = vec4(color, smoothstep(0.0, 0.7, vFade) * 0.38);
+        }`,
+    })));
+  }
+  return hills;
+}
+
+function makeCloudLayer() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift }, opacity: { value: config.background.cloudOpacity } },
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `varying vec3 vDirection;
+      void main() {
+        vDirection = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `uniform float time;
+      uniform float drift;
+      uniform float opacity;
+      varying vec3 vDirection;
+      void main() {
+        vec3 d = normalize(vDirection);
+        float angle = atan(d.z, d.x) + time * drift;
+        float bands = sin(angle * 9.0 + sin(d.y * 11.0) * 2.0) +
+          0.5 * sin(angle * 17.0 - d.y * 14.0) + 0.3 * sin(angle * 29.0 + d.y * 20.0);
+        float cloud = smoothstep(0.55, 1.35, bands) * smoothstep(0.05, 0.25, d.y);
+        gl_FragColor = vec4(0.85, 0.55, 0.38, cloud * opacity);
+      }`,
+  });
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(750, 48, 24), material);
+  clouds.name = 'moving-clouds';
+  return clouds;
 }
 
 function hillHeight(distance, z) {
@@ -237,6 +307,9 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
   scene.environmentIntensity = 0.25;
   const sea = makeSea();
   scene.add(sea);
+  const hills = makeDistantHills();
+  const clouds = makeCloudLayer();
+  scene.add(hills, clouds);
   const sunGlow = makeSunGlow();
   scene.add(sunGlow);
   scene.add(new THREE.HemisphereLight('#ffe0b1', '#594d50', 1.4));
@@ -337,6 +410,10 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
       sea.material.uniforms.time.value = time;
       sea.position.x = x;
       sea.position.z = z;
+      hills.position.set(x, 0, z);
+      hills.rotation.y = Math.sin(z * config.background.hillParallax) * 0.1;
+      clouds.position.set(x, y, z);
+      clouds.material.uniforms.time.value = time;
       sunGlow.position.set(x + 21, y + 23, z - 298);
       sunlight.position.set(x + 7, y + 18, z - 100);
       sunlight.target.position.set(x, y, z);

@@ -14,6 +14,24 @@ test('procedural road stays continuous and changes along long distances', () => 
   assert.notEqual(roadCenter(-800), roadCenter(-1600));
 });
 
+test('distant layers follow the player while nearby world chunks stay in place', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
+  });
+  const hills = scene.getObjectByName('distant-hills');
+  const clouds = scene.getObjectByName('moving-clouds');
+  const chunks = scene.children.filter((child) => child.isGroup && child !== hills);
+  world.update(0, 0, 8, 0);
+  const before = hills.rotation.y;
+  world.update(20, 2, -10, 30);
+  assert.deepEqual(hills.position.toArray(), [20, 0, -10]);
+  assert.ok(Math.abs(hills.rotation.y - before) < 0.001);
+  assert.deepEqual(clouds.position.toArray(), [20, 2, -10]);
+  assert.equal(clouds.material.uniforms.time.value, 30);
+  assert.ok(chunks.every((chunk) => chunk.position.length() === 0));
+});
+
 test('road chunks remain rideable across boundaries and are recycled', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {
