@@ -156,13 +156,13 @@ function makeHorizon(ocean) {
           clamp(0.34 + elevation * 1.4, 0.34, 0.70));
         vec3 video = pow(texture2D(footage, videoUv).rgb, vec3(2.2));
         vec3 sky = video;
-        sky += vec3(0.24, 0.09, 0.01) * sunGlow;
+        sky += vec3(0.38, 0.12, 0.01) * sunGlow;
         vec2 cloudUv = vec2(angle * 5.0 + time * drift, d.y * 7.0);
         float cloud = clouds(cloudUv);
         float coverage = smoothstep(0.39, 0.60, cloud) * smoothstep(0.045, 0.16, elevation);
         vec3 cloudColor = mix(vec3(0.065, 0.025, 0.018), vec3(0.38, 0.12, 0.025), sunGlow);
         sky = mix(sky, cloudColor, coverage * 0.9);
-        sky = mix(sky, vec3(1.0, 0.79, 0.43), 1.0 - smoothstep(0.018, 0.023, sunAngle));
+        sky = mix(sky, vec3(3.0, 1.3, 0.3), 1.0 - smoothstep(0.018, 0.023, sunAngle));
         gl_FragColor = vec4(sky, 1.0);
       }`,
   });
@@ -177,6 +177,7 @@ function makeOcean() {
   geometry.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 } },
+    transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     vertexShader: `uniform float time;
@@ -206,11 +207,13 @@ function makeOcean() {
         float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
         float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
         vec3 color = mix(vec3(0.025, 0.045, 0.055), vec3(0.13, 0.13, 0.12), waves);
-        float reflectionPath = exp(-abs(p.x - cameraPosition.x + (p.y - cameraPosition.z) * 0.07) * 0.008);
-        color += vec3(1.0, 0.48, 0.14) * specular * reflectionPath * 1.2;
+        float reflectionPath = exp(-abs(p.x - cameraPosition.x + (p.y - cameraPosition.z) * 0.07) * 0.018);
+        float shimmer = pow(clamp(waves, 0.0, 1.0), 3.0);
+        color += vec3(1.0, 0.43, 0.08) * reflectionPath * (specular * 1.2 + shimmer * 0.35);
         float distanceFade = smoothstep(150.0, 1000.0, length(cameraPosition.xz - p));
         color = mix(color, vec3(0.27, 0.17, 0.12), distanceFade * 0.4);
-        gl_FragColor = vec4(color, 1.0);
+        float horizonFade = 1.0 - smoothstep(220.0, 780.0, length(cameraPosition.xz - p));
+        gl_FragColor = vec4(color, horizonFade);
       }`,
   }));
   ocean.name = 'ocean-surface';
@@ -522,7 +525,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       horizon.position.set(x, y, z);
       horizon.material.uniforms.time.value = time;
       oceanSurface.position.set(x, y - 12, z);
-      oceanSurface.material.uniforms.time.value = time;
+      oceanSurface.material.uniforms.time.value = time * 0.35;
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
           const fade = smoothstep((Math.abs(z - palm.position.z) - 75) / 155);

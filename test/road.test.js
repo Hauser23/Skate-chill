@@ -50,7 +50,7 @@ test('ocean horizon follows the player and animates while nearby chunks stay in 
   assert.equal(horizon.material.uniforms.time.value, 30);
   assert.equal(horizon.material.uniforms.footage.value, ocean);
   assert.deepEqual(surface.position.toArray(), [20, -10, -10]);
-  assert.equal(surface.material.uniforms.time.value, 30);
+  assert.equal(surface.material.uniforms.time.value, 10.5);
   assert.ok(surface.geometry.getAttribute('position').count > 1000);
   assert.ok(!chunks.some((chunk) => chunk.children.includes(surface)));
   assert.equal(scene.getObjectByName('distant-hills'), undefined);
