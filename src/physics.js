@@ -1,11 +1,13 @@
 import { config } from './config.js';
+import { roadCenter } from './road.js';
 
 const p = config.physics;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class SkatePhysics {
-  constructor(sampleGround) {
+  constructor(sampleGround, centerAt = roadCenter) {
     this.sampleGround = sampleGround;
+    this.centerAt = centerAt;
     this.reset();
   }
 
@@ -99,6 +101,15 @@ export class SkatePhysics {
     else if (this.speed === 0) this.cruising = false;
     this.x += dx * this.speed * dt;
     this.z += dz * this.speed * dt;
+    const center = this.centerAt(this.z);
+    const offset = this.x - center;
+    if (Math.abs(offset) > config.road.rideLimit) {
+      this.x = center + Math.sign(offset) * config.road.rideLimit;
+      this.speed *= config.road.boundarySpeedFactor;
+      const slope = (this.centerAt(this.z + 0.5) - this.centerAt(this.z - 0.5));
+      this.heading = Math.atan(slope) + (dz > 0 ? Math.PI : 0);
+      this.turn = 0;
+    }
 
     const nextGround = this.sampleGround(this.x, this.z);
     const floor = nextGround.height + p.boardHeight;

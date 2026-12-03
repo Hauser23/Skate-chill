@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SkatePhysics } from '../src/physics.js';
 import { config } from '../src/config.js';
+import { roadCenter } from '../src/road.js';
 
 const flat = () => ({ height: 0, normal: { x: 0, y: 1, z: 0 } });
 const idle = { push: false, brake: false, left: false, right: false };
@@ -218,4 +219,31 @@ test('landing with a strong sideways turn loses speed', () => {
   advance(sideways, 1, { ...idle, left: true });
   assert.equal(sideways.grounded, true);
   assert.ok(sideways.speed < straight.speed * 0.8);
+});
+
+test('road boundaries prevent riding or jumping into the hills and sea', () => {
+  for (const z of [8, -80, -4000]) {
+    for (const side of [-1, 1]) {
+      for (const airborne of [false, true]) {
+        const player = new SkatePhysics(flat);
+        player.z = z;
+        player.x = roadCenter(z) + side * (config.road.rideLimit - 0.1);
+        player.speed = config.physics.boostMaxSpeed;
+        player.cruising = true;
+        player.heading = -side * Math.PI / 2;
+        if (airborne) {
+          player.startCharge();
+          player.releaseCharge();
+        }
+        player.step(1 / 120, idle);
+        assert.ok(Math.abs(player.x - roadCenter(player.z)) <= config.road.rideLimit + 1e-9);
+        assert.ok(player.speed < config.physics.boostMaxSpeed);
+        if (airborne) assert.equal(player.grounded, false);
+        for (let i = 0; i < 120; i++) {
+          player.step(1 / 120, { ...idle, left: side < 0, right: side > 0 });
+          assert.ok(Math.abs(player.x - roadCenter(player.z)) <= config.road.rideLimit + 1e-9);
+        }
+      }
+    }
+  }
 });
