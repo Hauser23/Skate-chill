@@ -158,6 +158,25 @@ test('sun shadow camera covers distant palms and the skater along the road', () 
   }
 });
 
+test('sunlight and shadows stay aligned with the visible sun regardless of the camera', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const sunlight = scene.children.find((child) => child.isDirectionalLight);
+  const sunOffset = scene.getObjectByName('ocean-horizon').material.uniforms.sunOffset.value;
+  const camera = new THREE.PerspectiveCamera();
+  let firstDirection;
+  for (const [x, y, z, cameraX] of [[0, 0, 8, 0], [15, -20, -120, 40], [-8, -200, -1240, -30]]) {
+    camera.position.set(cameraX, y + 3, z + 6);
+    world.update(x, y, z, 0, camera);
+    const direction = sunlight.position.clone().sub(sunlight.target.position).normalize();
+    assert.ok(direction.distanceTo(sunOffset.clone().normalize()) < 1e-10);
+    if (firstDirection) assert.ok(direction.distanceTo(firstDirection) < 1e-10);
+    firstDirection = direction;
+  }
+});
+
 test('road chunks remain rideable across boundaries and are recycled', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {

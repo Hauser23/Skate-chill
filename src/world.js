@@ -665,8 +665,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
         }
       }
       sunGlow.position.set(x + sunOffset.x, y + sunOffset.y, z + sunOffset.z);
-      sunlight.position.set(x + 14, y + 36, z - 200);
       sunlight.target.position.set(x, y, z);
+      sunlight.position.copy(sunOffset).multiplyScalar(200 / -sunOffset.z).add(sunlight.target.position);
     },
     updateLensFlare(camera) {
       camera.updateMatrixWorld();
