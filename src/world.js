@@ -529,9 +529,13 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
         float grass = smoothstep(0.44, 0.46, coverage);
         diffuseColor.rgb *= mix(vec3(0.8, 0.61, 0.42), vec3(0.11, 0.56, 0.08), grass);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.directDiffuse *= 1.15;
-        reflectedLight.indirectDiffuse *= vec3(0.27, 0.31, 0.38);
-        reflectedLight.indirectSpecular *= 0.35;`);
+        float sunFacing = 0.0;
+        #if NUM_DIR_LIGHTS > 0
+          sunFacing = smoothstep(0.2, 0.85, dot(geometryNormal, directionalLights[0].direction));
+        #endif
+        reflectedLight.directDiffuse *= mix(0.12, 1.25, sunFacing);
+        reflectedLight.indirectDiffuse *= mix(vec3(0.035, 0.045, 0.06), vec3(0.2, 0.24, 0.3), sunFacing);
+        reflectedLight.indirectSpecular *= mix(0.06, 0.3, sunFacing);`);
   };
   const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);
