@@ -96,7 +96,7 @@ export const config = {
     ],
   },
   road: {
-    descent: 0.07,
+    descent: 0.16,
     rideLimit: 8.5,
     boundarySpeedFactor: 0.8,
   },
@@ -115,10 +115,10 @@ export const config = {
     cloudDrift: 0.002,
   },
   camera: {
-    distance: 4.7,
+    distance: 4.1,
     height: 2.6,
     lookAhead: 10,
-    lookHeight: 0.4,
+    lookHeight: -0.05,
     followResponse: 3,
     directionResponse: 2,
     jumpFollow: 0.35,

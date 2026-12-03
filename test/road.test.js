@@ -16,6 +16,7 @@ test('procedural road stays continuous and changes along long distances', () => 
   for (const z of [8, -160, -800, -4000, -12000]) {
     assert.ok(roadHeight(z - CHUNK_LENGTH) < roadHeight(z) - 1, `downhill at ${z}`);
   }
+  assert.ok(roadHeight(-72) < roadHeight(8) - 10, 'the first stretch has a pronounced descent');
 });
 
 test('sun lens flare tracks the sun when visible and disappears behind the camera', () => {
@@ -25,8 +26,11 @@ test('sun lens flare tracks the sun when visible and disappears behind the camer
   });
   const camera = new THREE.PerspectiveCamera(60, 1.5, 0.1, 1200);
   const flare = scene.getObjectByName('sun-lens-flare');
+  const horizon = scene.getObjectByName('ocean-horizon');
+  const ocean = scene.getObjectByName('ocean-surface');
+  assert.equal(horizon.material.uniforms.sunOffset.value, ocean.material.uniforms.sunOffset.value);
   world.update(0, 0, 8, 0);
-  camera.lookAt(21, 23, -290);
+  camera.lookAt(21, 32, -290);
   world.updateLensFlare(camera);
   assert.equal(flare.material.uniforms.visibility.value, 1);
   assert.ok(flare.material.uniforms.sun.value.length() < 0.001);

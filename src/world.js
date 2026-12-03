@@ -5,6 +5,7 @@ import { CHUNK_LENGTH, chunkIndex, roadCenter, roadHeight } from './road.js';
 
 const roadWidth = 12;
 const segments = CHUNK_LENGTH * 2;
+const sunOffset = new THREE.Vector3(21, 32, -298);
 
 function updateGeometry(geometry, vertices, uvs, indices, colors) {
   const attributes = { position: vertices, uv: uvs };
@@ -118,7 +119,8 @@ function makeLensFlare() {
 
 function makeHorizon(ocean) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift }, footage: { value: ocean } },
+    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift },
+      footage: { value: ocean }, sunOffset: { value: sunOffset } },
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 vDirection;
@@ -129,6 +131,7 @@ function makeHorizon(ocean) {
     fragmentShader: `uniform float time;
       uniform float drift;
       uniform sampler2D footage;
+      uniform vec3 sunOffset;
       varying vec3 vDirection;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -149,7 +152,7 @@ function makeHorizon(ocean) {
       void main() {
         vec3 d = normalize(vDirection);
         float elevation = d.y - 0.015;
-        float sunAngle = length(d - normalize(vec3(21.0, 23.0, -298.0)));
+        float sunAngle = length(d - normalize(sunOffset));
         float sunGlow = exp(-sunAngle * 7.5);
         float angle = atan(d.z, d.x);
         vec2 videoUv = vec2(0.5 + (angle + 1.50) * 0.55,
@@ -179,7 +182,8 @@ function makeOcean() {
   const geometry = new THREE.PlaneGeometry(2000, 2000, 160, 160);
   geometry.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, sunDirection: { value: new THREE.Vector2(21, -298).normalize() } },
+    uniforms: { time: { value: 0 }, sunDirection: { value: new THREE.Vector2(sunOffset.x, sunOffset.z).normalize() },
+      sunOffset: { value: sunOffset } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -198,6 +202,7 @@ function makeOcean() {
       }`,
     fragmentShader: `uniform float time;
       uniform vec2 sunDirection;
+      uniform vec3 sunOffset;
       varying vec3 vWorld;
       varying vec2 vOcean;
       void main() {
@@ -212,7 +217,7 @@ function makeOcean() {
           + vec2(-0.046, 0.062) * cos(d);
         vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
         vec3 viewDir = normalize(cameraPosition - vWorld);
-        vec3 sunDir = normalize(vec3(21.0, 23.0, -298.0));
+        vec3 sunDir = normalize(sunOffset);
         float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
         float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
         vec3 color = mix(vec3(0.025, 0.045, 0.055), vec3(0.13, 0.13, 0.12), waves);
@@ -605,7 +610,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
           palm.visible = distance < 180;
         }
       }
-      sunGlow.position.set(x + 21, y + 23, z - 298);
+      sunGlow.position.set(x + sunOffset.x, y + sunOffset.y, z + sunOffset.z);
       sunlight.position.set(x + 7, y + 18, z - 100);
       sunlight.target.position.set(x, y, z);
     },
