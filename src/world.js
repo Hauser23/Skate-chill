@@ -179,7 +179,7 @@ function makeOcean() {
   const geometry = new THREE.PlaneGeometry(2000, 2000, 160, 160);
   geometry.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, sunDirection: { value: new THREE.Vector2(21, -298).normalize() } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -197,6 +197,7 @@ function makeOcean() {
         gl_Position.z = gl_Position.w * 0.9999;
       }`,
     fragmentShader: `uniform float time;
+      uniform vec2 sunDirection;
       varying vec3 vWorld;
       varying vec2 vOcean;
       void main() {
@@ -216,7 +217,9 @@ function makeOcean() {
         float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
         vec3 color = mix(vec3(0.025, 0.045, 0.055), vec3(0.13, 0.13, 0.12), waves);
         vec2 cameraDelta = vWorld.xz - cameraPosition.xz;
-        float reflectionPath = exp(-abs(cameraDelta.x + cameraDelta.y * 0.07) * 0.018);
+        float distanceFromSunLine = abs(cameraDelta.x * sunDirection.y - cameraDelta.y * sunDirection.x);
+        float reflectionPath = (1.0 - smoothstep(8.0, 18.0, distanceFromSunLine)) *
+          step(0.0, dot(cameraDelta, sunDirection));
         float shimmer = pow(clamp(waves, 0.0, 1.0), 3.0);
         color += vec3(1.0, 0.43, 0.08) * reflectionPath * (specular * 1.2 + shimmer * 0.35);
         float ripples = sin(p.y * 0.7 + sin(p.x * 0.18 + p.y * 0.11) * 1.6 + time * 1.2);
@@ -463,6 +466,21 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   const yellow = new THREE.MeshStandardMaterial({ color: '#d8a44e', roughness: 1 });
   const white = new THREE.MeshStandardMaterial({ color: '#c7b5a0', roughness: 1 });
   const dirt = new THREE.MeshStandardMaterial({ color: '#c4ae8e', map: ground, roughness: 1 });
+  const shadowCenter = { value: new THREE.Vector2() };
+  for (const material of [roadMaterial, yellow, white]) {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.skaterShadowCenter = shadowCenter;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vRoadWorld;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoadWorld = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vRoadWorld;\nuniform vec2 skaterShadowCenter;')
+        .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>')
+        .replace('#include <opaque_fragment>', `float skaterShadowArea = 1.0 - smoothstep(8.0, 16.0, distance(vRoadWorld, skaterShadowCenter));
+          outgoingLight *= 1.0 - (1.0 - getShadowMask()) * skaterShadowArea * 0.6;
+          #include <opaque_fragment>`);
+    };
+  }
   const hillMaterial = dirt.clone();
   hillMaterial.vertexColors = true;
   hillMaterial.flatShading = true;
@@ -585,6 +603,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
     },
     update(x, y, z, time, camera) {
       syncChunks(z);
+      shadowCenter.value.set(x, z);
       horizon.position.set(x, y, z);
       horizon.material.uniforms.time.value = time;
       oceanSurface.position.set(camera ? camera.position.x : x, y - 12, camera ? camera.position.z : z);
@@ -603,6 +622,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
     },
     updateLensFlare(camera) {
       camera.updateMatrixWorld();
+      oceanSurface.material.uniforms.sunDirection.value
+        .set(sunGlow.position.x - camera.position.x, sunGlow.position.z - camera.position.z).normalize();
       projectedSun.copy(sunGlow.position).project(camera);
       const uniforms = lensFlare.material.uniforms;
       uniforms.sun.value.set(projectedSun.x, projectedSun.y);

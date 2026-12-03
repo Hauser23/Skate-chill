@@ -81,6 +81,48 @@ test('ocean waves follow the camera rather than speeding up with player movement
   assert.match(surface.material.fragmentShader, /vec2 p = vOcean/);
 });
 
+test('ocean reflection follows the line from the camera to the sun', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const surface = scene.getObjectByName('ocean-surface');
+  const camera = new THREE.PerspectiveCamera();
+  for (const [x, z] of [[0, 0], [25, 30], [-40, -80]]) {
+    camera.position.set(x, 3, z);
+    world.update(10, 0, -20, 10, camera);
+    world.updateLensFlare(camera);
+    const expected = new THREE.Vector2(31 - x, -318 - z).normalize();
+    assert.ok(surface.material.uniforms.sunDirection.value.distanceTo(expected) < 1e-9);
+  }
+});
+
+test('road shadow contrast follows the skater and covers the road markings', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const chunk = scene.children.find((child) => child.name === 'road-chunk');
+  const shaders = chunk.children.slice(0, 5).map((mesh) => {
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <shadowmap_pars_fragment>\n#include <opaque_fragment>',
+    };
+    mesh.material.onBeforeCompile(shader);
+    return shader;
+  });
+  world.update(12, 0, -30, 0);
+  for (const shader of shaders) {
+    assert.deepEqual(shader.uniforms.skaterShadowCenter.value.toArray(), [12, -30]);
+    assert.match(shader.fragmentShader, /getShadowMask\(\)/);
+  }
+  world.update(-7, 0, -70, 0);
+  for (const shader of shaders) {
+    assert.deepEqual(shader.uniforms.skaterShadowCenter.value.toArray(), [-7, -70]);
+  }
+});
+
 test('road chunks remain rideable across boundaries and are recycled', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {
