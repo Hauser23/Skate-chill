@@ -129,6 +129,35 @@ test('road shadow contrast follows the skater and covers the road markings', () 
   }
 });
 
+test('sun shadow camera covers distant palms and the skater along the road', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const sunlight = scene.children.find((child) => child.isDirectionalLight);
+  for (const z of [8, -4000, -12000]) {
+    const player = new THREE.Vector3(roadCenter(z), roadHeight(z), z);
+    world.update(player.x, player.y, player.z, 0);
+    scene.updateMatrixWorld(true);
+    sunlight.shadow.updateMatrices(sunlight);
+    const insideShadowMap = (point) => point.project(sunlight.shadow.camera).toArray()
+      .every((coordinate) => coordinate >= -1 && coordinate <= 1);
+    assert.ok(insideShadowMap(player.clone()));
+    const palms = [];
+    scene.traverse((object) => {
+      if (object.name === 'roadside-palm' && object.visible && z - object.position.z > 60 && z - object.position.z < 150) {
+        palms.push(object);
+      }
+    });
+    assert.ok(palms.length > 0);
+    for (const palm of palms) {
+      for (const point of [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 10, 0)]) {
+        assert.ok(insideShadowMap(palm.localToWorld(point)), `palm ${z - palm.position.z} units ahead`);
+      }
+    }
+  }
+});
+
 test('road chunks remain rideable across boundaries and are recycled', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {

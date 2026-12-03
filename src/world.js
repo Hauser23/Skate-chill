@@ -470,11 +470,12 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.add(new THREE.HemisphereLight('#dfae9c', '#525064', 0.7));
   const sunlight = new THREE.DirectionalLight('#ffad63', 3.2);
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(1024, 1024);
-  sunlight.shadow.camera.left = sunlight.shadow.camera.bottom = -24;
-  sunlight.shadow.camera.right = sunlight.shadow.camera.top = 24;
+  sunlight.shadow.mapSize.set(2048, 2048);
+  sunlight.shadow.camera.left = sunlight.shadow.camera.bottom = -50;
+  sunlight.shadow.camera.right = sunlight.shadow.camera.top = 50;
   sunlight.shadow.camera.near = 1;
-  sunlight.shadow.camera.far = 120;
+  sunlight.shadow.camera.far = 280;
+  sunlight.shadow.camera.updateProjectionMatrix();
   sunlight.shadow.bias = -0.00015;
   sunlight.shadow.normalBias = 0.03;
   scene.add(sunlight, sunlight.target);
@@ -664,7 +665,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
         }
       }
       sunGlow.position.set(x + sunOffset.x, y + sunOffset.y, z + sunOffset.z);
-      sunlight.position.set(x + 7, y + 18, z - 100);
+      sunlight.position.set(x + 14, y + 36, z - 200);
       sunlight.target.position.set(x, y, z);
     },
     updateLensFlare(camera) {
