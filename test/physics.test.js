@@ -154,8 +154,9 @@ test('manual requires speed and settles when released, braking or jumping', () =
   advance(player, 1, { ...idle, manual: true });
   player.startCharge();
   player.releaseCharge();
-  advance(player, 0.5, { ...idle, manual: true });
-  assert.ok(player.manual < 0.1);
+  advance(player, 0.2, { ...idle, manual: true });
+  assert.equal(player.grounded, false);
+  assert.ok(player.manual < 0.4);
   player.reset();
   assert.equal(player.manual, 0);
 });
@@ -195,6 +196,25 @@ test('ollie charges, rises and lands; steering responds gradually', () => {
   advance(player, 2);
   assert.equal(player.grounded, true);
   assert.equal(player.y, config.physics.boardHeight);
+});
+
+test('ollie height remains modest while charging still produces a higher jump', () => {
+  function jumpHeight(charge) {
+    const player = new SkatePhysics(flat);
+    player.startCharge();
+    advance(player, charge);
+    player.releaseCharge();
+    let maximum = player.y;
+    while (!player.grounded) {
+      player.step(1 / 120, idle);
+      maximum = Math.max(maximum, player.y);
+    }
+    return maximum - config.physics.boardHeight;
+  }
+  const short = jumpHeight(0);
+  const charged = jumpHeight(config.physics.maxChargeTime);
+  assert.ok(short > 0.25 && short < 0.5, `short jump reached ${short}m`);
+  assert.ok(charged > short && charged < 1, `charged jump reached ${charged}m`);
 });
 
 test('downhill accelerates while uphill loses speed', () => {

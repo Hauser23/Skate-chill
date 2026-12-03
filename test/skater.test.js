@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createSkater, pushFootOffset } from '../src/skater.js';
 import { createWind } from '../src/wind.js';
 import { config } from '../src/config.js';
+import { SkatePhysics } from '../src/physics.js';
 
 function makePerson() {
   const scene = new THREE.Group();
@@ -188,6 +189,31 @@ test('boost smoothly lowers and leans the rider while keeping both feet on the b
   assert.ok(Math.abs(body.position.y - ridingHeight) < 0.001);
 });
 
+test('head tilts down in the air and while boosting, then recovers', () => {
+  const person = makePerson();
+  const skater = createSkater(person, { scene: new THREE.Group() }, createWind());
+  const player = { charge: 0, charging: false, speed: 10, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
+  const head = person.bones.head;
+  const forward = new THREE.Vector3(0, 0, 1)
+    .applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()))
+    .applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+  const advance = (input = {}) => {
+    for (let i = 0; i < 60; i++) skater.update(1 / 60, i / 60, player, input);
+    skater.root.updateMatrixWorld(true);
+    return forward.clone().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion())).y;
+  };
+  const riding = advance();
+  const boosting = advance({ boost: true });
+  assert.ok(boosting < riding - 0.08, `head should look down while boosting: ${boosting} vs ${riding}`);
+  player.grounded = false;
+  player.verticalSpeed = 4;
+  const airborne = advance();
+  assert.ok(airborne < riding - 0.08, `head should look down in the air: ${airborne} vs ${riding}`);
+  player.grounded = true;
+  player.verticalSpeed = 0;
+  assert.ok(Math.abs(advance() - riding) < 0.01);
+});
+
 test('manual lifts the front of the board around the rear wheels', () => {
   const person = makePerson();
   const board = { scene: new THREE.Group() };
@@ -273,6 +299,7 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
     }
   }
   player.speed = 5;
+  let ridingRearKnee;
   for (const pose of [
     { charging: false, charge: 0, pushTimer: 0, manual: 0, turn: 0, landing: 0, grounded: true, maxStretch: 3.2 },
     { boost: true, maxStretch: 4 },
@@ -296,6 +323,14 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
       const axis = ankle.clone().sub(hip).normalize();
       const bend = knee.clone().sub(hip).projectOnPlane(axis);
       assert.ok(bend.dot(forward) >= -1e-5, `${side} knee bends backwards`);
+      const kneeAngle = Math.PI - hip.clone().sub(knee).angleTo(ankle.clone().sub(knee));
+      if (side === 'r' && ridingRearKnee === undefined) ridingRearKnee = kneeAngle;
+      if (side === 'r' && pose.boost) {
+        assert.ok(kneeAngle > ridingRearKnee + 0.5, `rear knee should bend more during boost: ${kneeAngle.toFixed(2)} vs ${ridingRearKnee.toFixed(2)}`);
+      }
+      if (!player.grounded) {
+        assert.ok(kneeAngle > 0.7, `${side} knee should bend in the air; got ${kneeAngle.toFixed(2)} radians`);
+      }
       assert.ok(ankle.distanceTo(foot) < 0.055, `${side} ankle separates ${ankle.distanceTo(foot).toFixed(3)}m in ${JSON.stringify(pose)}`);
     }
     const current = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
@@ -308,6 +343,32 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
       }
     }
     assert.ok(maxStretch < pose.maxStretch, `clothing stretched ${maxStretch.toFixed(2)}x in ${JSON.stringify(pose)}`);
+  }
+  const jumper = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: 0 } }), () => 0);
+  jumper.speed = 5;
+  for (let i = 0; i < 30; i++) skater.update(1 / 60, i / 60, jumper);
+  jumper.startCharge();
+  for (let i = 0; i < 12; i++) {
+    jumper.step(1 / 60, {});
+    skater.update(1 / 60, i / 60, jumper);
+  }
+  jumper.releaseCharge();
+  for (let i = 0; i < 18; i++) {
+    jumper.step(1 / 60, {});
+    skater.update(1 / 60, i / 60, jumper);
+  }
+  assert.equal(jumper.grounded, false);
+  skater.root.updateMatrixWorld(true);
+  for (const [index, side] of ['l', 'r'].entries()) {
+    const hip = person.scene.getObjectByName(`thigh_${side}`).getWorldPosition(new THREE.Vector3());
+    const knee = person.scene.getObjectByName(`calf_${side}`).getWorldPosition(new THREE.Vector3());
+    const ankle = person.scene.getObjectByName(`calf_${side}`).localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
+    const kneeAngle = Math.PI - hip.clone().sub(knee).angleTo(ankle.clone().sub(knee));
+    assert.ok(kneeAngle > 0.7, `${side} knee should bend during the actual jump; got ${kneeAngle.toFixed(2)} radians`);
+    const truck = index === 0 ? config.character.frontTruck : config.character.rearTruck;
+    const target = board.scene.localToWorld(new THREE.Vector3(truck, config.character.footHeight, 0));
+    assert.ok(feet[index].foot.getWorldPosition(new THREE.Vector3()).distanceTo(target) < 1e-6);
+    assert.ok(ankle.distanceTo(feet[index].foot.getWorldPosition(new THREE.Vector3())) < 0.055);
   }
   player.pushTimer = 0;
   player.grounded = true;

@@ -90,7 +90,7 @@ npm test
 | `public/assets`, `public/music` | Recursos visuales y canciones locales |
 | `test/` | Pruebas de física, controles y otros componentes |
 
-La carretera se genera en tramos y conserva límites transitables también durante los saltos. El personaje y la ropa responden al movimiento y al viento sin alterar la física. Los parámetros, incluidos la inclinación de la carretera, la curvatura de cámara y el efecto CRT, se ajustan en `src/config.js`.
+La carretera se genera en tramos y conserva límites transitables también durante los saltos. El personaje flexiona las piernas en el ollie y adopta una postura más baja al acelerar; la ropa responde al viento. Los parámetros de movimiento y animación, incluidos la altura del ollie, la inclinación de la carretera, la curvatura de cámara y el efecto CRT, se ajustan en `src/config.js`.
 
 ## Recursos de terceros
 
