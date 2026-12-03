@@ -58,12 +58,12 @@ function makeSunGlow() {
       void main() {
         vUv = uv - 0.5;
         vec4 center = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        center.xy += position.xy * 42.0;
+        center.xy += position.xy * 60.0;
         gl_Position = projectionMatrix * center;
       }`,
     fragmentShader: `varying vec2 vUv;
       void main() {
-        float halo = exp(-length(vUv) * 5.0) * 0.48;
+        float halo = exp(-length(vUv) * 5.0) * 0.65;
         gl_FragColor = vec4(1.0, 0.35, 0.08, halo);
       }`,
   }));
@@ -101,7 +101,7 @@ function makeLensFlare() {
         vec2 s = vec2(sun.x * aspect, sun.y);
         vec2 delta = p - s;
         float radius = length(delta);
-        float halo = glow(p, s, 0.28) * 0.85 + glow(p, s, 0.65) * 0.22;
+        float halo = glow(p, s, 0.28) * 0.85 + glow(p, s, 0.5) * 0.12;
         float ring = exp(-pow((radius - 0.14) * 38.0, 2.0)) * 0.22
           + exp(-pow((radius - 0.24) * 24.0, 2.0)) * 0.08;
         float ghosts = hexGhost(p, s * 0.55, 0.055) * 0.075
@@ -159,17 +159,20 @@ function makeHorizon(ocean) {
         vec2 videoUv = vec2(0.5 + (angle + 1.50) * 0.55,
           clamp(0.34 + elevation * 1.4, 0.34, 0.70));
         vec3 video = pow(texture2D(footage, videoUv).rgb, vec3(2.2));
-        vec3 sky = video * vec3(0.75, 0.42, 0.15);
-        sky += vec3(0.38, 0.09, 0.005) * sunGlow;
+        vec3 sky = video * vec3(0.72, 0.31, 0.095);
+        sky += vec3(0.13, 0.025, 0.003) + vec3(0.42, 0.085, 0.006) * sunGlow;
         vec2 cloudUv = vec2(angle * 5.0 + time * drift, d.y * 7.0);
         float cloud = clouds(cloudUv);
         float coverage = smoothstep(0.39, 0.60, cloud) * smoothstep(0.045, 0.16, elevation);
         float cloudBand = smoothstep(0.12, 0.16, d.y) * (1.0 - smoothstep(0.23, 0.30, d.y));
         float bandNoise = clouds(vec2(angle * 8.0 + time * drift, d.y * 11.0 + 0.3 * sin(angle * 11.0)));
         coverage = max(coverage, cloudBand * smoothstep(0.42, 0.60, bandNoise));
-        vec3 cloudColor = mix(vec3(0.035, 0.018, 0.014), vec3(0.25, 0.075, 0.018), sunGlow);
+        float cloudLight = clamp((clouds(cloudUv + vec2(0.0, 0.16)) - cloud) * 4.0, 0.0, 1.0);
+        float cloudRim = smoothstep(0.37, 0.46, cloud) * (1.0 - smoothstep(0.52, 0.63, cloud));
+        vec3 cloudColor = mix(vec3(0.028, 0.022, 0.035), vec3(0.16, 0.055, 0.028), cloudLight);
+        cloudColor += vec3(0.38, 0.095, 0.018) * (cloudRim * 0.65 + cloudLight * 0.35) * (0.25 + 0.75 * sunGlow);
         sky = mix(sky, cloudColor, coverage * 0.9);
-        sky = mix(sky, vec3(3.0, 1.3, 0.3), 1.0 - smoothstep(0.018, 0.023, sunAngle));
+        sky = mix(sky, vec3(3.0, 1.3, 0.3), 1.0 - smoothstep(0.028, 0.034, sunAngle));
         gl_FragColor = vec4(sky, 1.0);
       }`,
   });
@@ -221,13 +224,13 @@ function makeOcean() {
         vec3 sunDir = normalize(sunOffset);
         float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
         float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
-        vec3 color = mix(vec3(0.025, 0.045, 0.055), vec3(0.13, 0.13, 0.12), waves);
+        vec3 color = mix(vec3(0.045, 0.06, 0.07), vec3(0.19, 0.16, 0.13), waves);
         vec2 cameraDelta = vWorld.xz - cameraPosition.xz;
         float distanceFromSunLine = abs(cameraDelta.x * sunDirection.y - cameraDelta.y * sunDirection.x);
-        float reflectionPath = (1.0 - smoothstep(8.0, 18.0, distanceFromSunLine)) *
+        float reflectionPath = (1.0 - smoothstep(11.0, 22.0, distanceFromSunLine)) *
           step(0.0, dot(cameraDelta, sunDirection));
         float shimmer = pow(clamp(waves, 0.0, 1.0), 3.0);
-        color += vec3(1.0, 0.43, 0.08) * reflectionPath * (specular * 1.2 + shimmer * 0.35);
+        color += vec3(1.0, 0.5, 0.14) * reflectionPath * (specular * 1.2 + shimmer * 0.6 + 0.10);
         float ripples = sin(p.y * 0.7 + sin(p.x * 0.18 + p.y * 0.11) * 1.6 + time * 1.2);
         float breaks = sin(p.x * 0.3 - p.y * 0.13 + time * 0.5);
         float glints = smoothstep(0.65, 0.94, ripples) * smoothstep(-0.25, 0.55, breaks);
@@ -436,15 +439,15 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.backgroundRotation.y = 2.13;
   scene.backgroundIntensity = 0.04;
   scene.environment = sky;
-  scene.environmentIntensity = 0.17;
+  scene.environmentIntensity = 0.08;
   const horizon = makeHorizon(ocean);
   const oceanSurface = makeOcean();
   scene.add(horizon, oceanSurface);
   const sunGlow = makeSunGlow();
   const lensFlare = makeLensFlare();
   scene.add(sunGlow, lensFlare);
-  scene.add(new THREE.HemisphereLight('#ffc18b', '#755048', 1.4));
-  const sunlight = new THREE.DirectionalLight('#ffad63', 2.6);
+  scene.add(new THREE.HemisphereLight('#dfae9c', '#525064', 0.7));
+  const sunlight = new THREE.DirectionalLight('#ffad63', 3.2);
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(1024, 1024);
   sunlight.shadow.camera.left = sunlight.shadow.camera.bottom = -24;
