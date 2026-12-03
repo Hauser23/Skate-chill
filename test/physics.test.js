@@ -47,6 +47,46 @@ test('two pushes from rest reach 50 km/h on flat ground', () => {
   assert.equal(Math.round(player.speed * 3.6), 50);
 });
 
+test('at 60 km/h the push finishes and cruising continues until braking to a stop', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, 4, { ...idle, push: true });
+  assert.equal(Math.round(player.speed * 3.6), 60);
+  assert.equal(player.pushTimer, 0);
+  assert.equal(player.cruising, true);
+
+  advance(player, 5, { ...idle, push: true });
+  assert.equal(Math.round(player.speed * 3.6), 60);
+  assert.equal(player.pushTimer, 0);
+  const distance = player.z;
+  advance(player, 1);
+  assert.ok(player.z < distance);
+
+  advance(player, 1, { ...idle, push: true, brake: true });
+  assert.ok(player.speed > 0 && player.speed < config.physics.maxSpeed);
+  assert.equal(player.pushTimer, 0);
+  advance(player, 5, { ...idle, push: true, brake: true });
+  assert.equal(player.speed, 0);
+  assert.equal(player.cruising, false);
+  advance(player, 0.1, { ...idle, push: true });
+  assert.ok(player.pushTimer > 0);
+});
+
+test('downhill reaching the speed limit also ends repeated pushing', () => {
+  const player = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: -0.2 } }));
+  player.speed = config.physics.maxSpeed - 0.01;
+  advance(player, 1, { ...idle, push: true });
+  assert.equal(player.cruising, true);
+  assert.equal(player.pushTimer, 0);
+});
+
+test('braking before foot contact cancels that push impulse', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, 0.1, { ...idle, push: true });
+  advance(player, 0.4, { ...idle, brake: true });
+  advance(player, 0.5);
+  assert.equal(player.speed, 0);
+});
+
 test('manual requires speed and settles when released, braking or jumping', () => {
   const player = new SkatePhysics(flat);
   advance(player, 0.5, { ...idle, manual: true });

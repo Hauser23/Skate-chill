@@ -135,7 +135,7 @@ export function createSkater(person, board, wind) {
     ankle(calf, end);
     aimJoint(calf, end, ankleTarget);
   };
-  const placeFoot = (thigh, calf, foot, truck, offset) => {
+  const placeFoot = (thigh, calf, foot, truck, offset, phase) => {
     ankle(calf, ankleOffset);
     foot.getWorldPosition(footPosition);
     ankleOffset.sub(footPosition);
@@ -149,9 +149,14 @@ export function createSkater(person, board, wind) {
     aimLegAt(thigh, calf, target);
     foot.position.copy(foot.parent.worldToLocal(footTarget));
     foot.parent.getWorldQuaternion(parentRotation).invert();
-    rotation.setFromAxisAngle(boardUp, (c.pushYaw - c.rideYaw) * pushStance);
-    foot.quaternion.copy(parentRotation.multiply(deck.getWorldQuaternion(partialRotation))
-      .multiply(rotation).multiply(footRotations.get(foot)));
+    let footYaw = (c.pushYaw - c.rideYaw) * pushStance;
+    if (offset) {
+      const blend = THREE.MathUtils.smoothstep(phase, 0, 0.2) * (1 - THREE.MathUtils.smoothstep(phase, 0.82, 1));
+      footYaw += c.pushFootForwardYaw * blend;
+    }
+    rotation.setFromAxisAngle(boardUp, footYaw);
+    deck.getWorldQuaternion(partialRotation).multiply(rotation).multiply(footRotations.get(foot));
+    foot.quaternion.copy(parentRotation.multiply(partialRotation));
     model.updateWorldMatrix(true, true);
   };
   const balanceArm = (joint, elbow, side, amount) => {
@@ -238,7 +243,7 @@ export function createSkater(person, board, wind) {
         model.updateWorldMatrix(true, true);
       }
       placeFoot(joints.leftThigh, joints.leftCalf, joints.leftFoot, c.frontTruck);
-      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck, push > 0 ? pushFootOffset(pushPhase) : null);
+      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck, push > 0 ? pushFootOffset(pushPhase) : null, pushPhase);
     },
   };
 }

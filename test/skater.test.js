@@ -179,6 +179,10 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   pants.skeleton.update();
   const rest = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
   const player = { charge: 0, charging: false, speed: 5, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
+  const rearFoot = person.scene.getObjectByName('foot_r');
+  const footForward = new THREE.Vector3(0, 0, 1)
+    .applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()))
+    .applyQuaternion(rearFoot.getWorldQuaternion(new THREE.Quaternion()).invert());
   for (const pose of [
     { charging: false, charge: 0, pushTimer: 0, manual: 0, turn: 0, landing: 0, grounded: true, maxStretch: 3.2 },
     { charging: true, charge: config.physics.maxChargeTime, maxStretch: 4 },
@@ -216,6 +220,12 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   player.pushTimer = 0;
   player.grounded = true;
   for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
+  player.pushTimer = config.physics.pushInterval * (1 - config.physics.pushContactPhase);
+  for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
+  skater.root.updateMatrixWorld(true);
+  const toeDirection = footForward.clone().applyQuaternion(rearFoot.getWorldQuaternion(new THREE.Quaternion()));
+  const travelDirection = new THREE.Vector3(0, 0, -1).applyQuaternion(skater.root.getWorldQuaternion(new THREE.Quaternion()));
+  assert.ok(toeDirection.dot(travelDirection) > 0.99, 'pushing foot should point along the direction of travel');
   for (const speed of [5, 50 / 3.6]) {
     player.speed = speed;
     for (let i = 0; i < 44; i++) {

@@ -2,7 +2,7 @@
 export const config = {
   physics: {
     gravity: 18,
-    maxSpeed: 16,
+    maxSpeed: 60 / 3.6,
     pushImpulse: 7.3,
     pushInterval: 0.72,
     pushContactPhase: 0.48,
@@ -37,6 +37,7 @@ export const config = {
     pushYaw: Math.PI * 0.51,
     rideTorsoYaw: 0.38,
     pushTorsoYaw: 0.65,
+    pushFootForwardYaw: Math.PI / 2,
     pushStanceResponse: 14,
     pushWeightForward: 0.02,
     pushWeightSide: 0.06,

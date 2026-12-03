@@ -22,6 +22,7 @@ export class SkatePhysics {
     this.grounded = true;
     this.pushTimer = 0;
     this.pushApplied = false;
+    this.cruising = false;
     this.manual = 0;
     this.landing = 0;
     this.normal = { x: 0, y: 1, z: 0 };
@@ -55,7 +56,7 @@ export class SkatePhysics {
     if (!this.grounded) {
       this.pushTimer = 0;
       this.pushApplied = false;
-    } else if (this.pushTimer === 0 && input.push && !input.brake && !this.charging && this.manual < 0.05) {
+    } else if (this.pushTimer === 0 && input.push && !input.brake && !this.charging && !this.cruising && this.manual < 0.05) {
       this.pushTimer = p.pushInterval;
       this.pushApplied = false;
     }
@@ -63,7 +64,10 @@ export class SkatePhysics {
       this.pushTimer = Math.max(0, this.pushTimer - dt);
       const phase = 1 - this.pushTimer / p.pushInterval;
       if (!this.pushApplied && phase >= p.pushContactPhase) {
-        this.speed = Math.min(p.maxSpeed, this.speed + p.pushImpulse);
+        if (!input.brake && !this.cruising) {
+          this.speed = Math.min(p.maxSpeed, this.speed + p.pushImpulse);
+          if (this.speed >= p.maxSpeed) this.cruising = true;
+        }
         this.pushApplied = true;
       }
     }
@@ -84,10 +88,13 @@ export class SkatePhysics {
       // The surface normal supplies the downhill component along the board.
       const slope = (ground.normal.x * dx + ground.normal.z * dz) / Math.max(ground.normal.y, p.minGroundNormalY);
       this.speed += p.slopeForce * slope * dt;
-      this.speed -= (p.rollingFriction + this.manual * p.manualDrag + (input.brake ? p.brake : 0)) * dt;
+      if (!this.cruising || input.brake) this.speed -= (p.rollingFriction + this.manual * p.manualDrag) * dt;
+      if (input.brake) this.speed -= p.brake * dt;
     }
-    this.speed -= p.airResistance * this.speed * this.speed * dt;
+    if (!this.cruising || input.brake) this.speed -= p.airResistance * this.speed * this.speed * dt;
     this.speed = clamp(this.speed, 0, p.maxSpeed);
+    if (this.speed >= p.maxSpeed) this.cruising = true;
+    else if (this.speed === 0) this.cruising = false;
     this.x += dx * this.speed * dt;
     this.z += dz * this.speed * dt;
 
