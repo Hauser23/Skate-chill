@@ -11,7 +11,7 @@ npm run dev
 
 Abre la dirección local que muestra Vite en un navegador con WebGL y usa un teclado.
 
-**Controles:** W impulsa, S frena, A y D giran, mantén espacio para agacharte y suéltalo para hacer un ollie; R reinicia. Los parámetros de movimiento y cámara están en `src/config.js`.
+**Controles:** W impulsa, S frena, A y D giran, mantén Shift para hacer un manual mientras avanzas, mantén espacio para agacharte y suéltalo para hacer un ollie; R reinicia. Los parámetros de movimiento y cámara están en `src/config.js`.
 
 Para generar una versión estática con rutas relativas, ejecuta `npm run build`. Esta primera etapa es un prototipo sin objetivos ni puntuación.
 
@@ -20,6 +20,7 @@ Los recursos están incluidos localmente; no requieren CDN ni descargas al jugar
 El skater adopta una postura lateral y reacciona al impulso, los giros y los saltos. El pasto, la ropa y el cabello responden a un viento visual compartido; no modifica la física de la tabla.
 
 La carretera se genera en tramos continuos mientras avanzas. Mantén W para repetir los impulsos con el pie; la aceleración ocurre cuando el pie toca el suelo.
+Para hacer un manual, suelta W y mantén Shift con suficiente velocidad; la tabla levanta la parte delantera sobre las ruedas traseras. Suelta Shift, frena o deja de avanzar para volver a apoyar las cuatro ruedas.
 
 ## Recursos de terceros
 

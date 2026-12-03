@@ -11,6 +11,7 @@ import './style.css';
 const container = document.querySelector('#game');
 const speedLabel = document.querySelector('#speed');
 const speedFill = document.querySelector('#speed-fill');
+const moveStatus = document.querySelector('#move-status');
 const error = document.querySelector('#error');
 
 startGame().catch((cause) => {
@@ -58,9 +59,9 @@ async function startGame() {
   const cameraPosition = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const normal = new THREE.Vector3();
-  const input = { push: false, brake: false, left: false, right: false };
+  const input = { push: false, brake: false, left: false, right: false, manual: false };
   const held = new Set();
-  const keyMap = { KeyW: 'push', KeyS: 'brake', KeyA: 'left', KeyD: 'right' };
+  const keyMap = { KeyW: 'push', KeyS: 'brake', KeyA: 'left', KeyD: 'right', ShiftLeft: 'manual', ShiftRight: 'manual' };
 
   function reset() {
     player.reset();
@@ -73,12 +74,14 @@ async function startGame() {
     if (held.has(event.code)) return;
     held.add(event.code);
     if (event.code in keyMap) input[keyMap[event.code]] = true;
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') input.manual = true;
     if (event.code === 'Space') player.startCharge();
     if (event.code === 'KeyR') reset();
   });
   window.addEventListener('keyup', (event) => {
     held.delete(event.code);
     if (event.code in keyMap) input[keyMap[event.code]] = false;
+    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') input.manual = held.has('ShiftLeft') || held.has('ShiftRight');
     if (event.code === 'Space') player.releaseCharge();
   });
   window.addEventListener('blur', () => {
@@ -138,6 +141,7 @@ async function startGame() {
     const kmh = Math.round(player.speed * 3.6);
     speedLabel.textContent = String(kmh).padStart(2, '0');
     speedFill.style.width = `${player.speed / config.physics.maxSpeed * 100}%`;
+    moveStatus.textContent = player.manual > 0.5 ? 'MANUAL' : 'A TU PROPIO RITMO';
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }

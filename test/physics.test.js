@@ -34,6 +34,40 @@ test('a push accelerates at foot contact and completes after releasing W', () =>
   assert.equal(player.pushTimer, 0);
 });
 
+test('manual requires speed and settles when released, braking or jumping', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, 0.5, { ...idle, manual: true });
+  assert.equal(player.manual, 0);
+  player.speed = 6;
+  advance(player, 1, { ...idle, manual: true });
+  assert.ok(player.manual > 0.95);
+  assert.ok(player.speed > 0);
+  advance(player, 1);
+  assert.ok(player.manual < 0.01);
+  advance(player, 1, { ...idle, manual: true });
+  assert.ok(player.manual > 0.95);
+  advance(player, 1, { ...idle, manual: true, brake: true });
+  assert.ok(player.manual < 0.01);
+  player.speed = 6;
+  advance(player, 1, { ...idle, manual: true });
+  player.startCharge();
+  player.releaseCharge();
+  advance(player, 0.5, { ...idle, manual: true });
+  assert.ok(player.manual < 0.1);
+  player.reset();
+  assert.equal(player.manual, 0);
+});
+
+test('pushing exits manual before starting a foot push', () => {
+  const player = new SkatePhysics(flat);
+  player.speed = 6;
+  advance(player, 1, { ...idle, manual: true });
+  advance(player, 0.1, { ...idle, push: true });
+  assert.equal(player.pushTimer, 0);
+  advance(player, 1, { ...idle, push: true });
+  assert.ok(player.speed > 6);
+});
+
 test('jumping cancels a push before contact', () => {
   const player = new SkatePhysics(flat);
   advance(player, 0.1, { ...idle, push: true });

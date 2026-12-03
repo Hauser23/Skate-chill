@@ -28,7 +28,11 @@ export function pushFootOffset(phase) {
 
 export function createSkater(person, board, wind) {
   const root = new THREE.Group();
+  const manualPivot = new THREE.Group();
+  manualPivot.position.set(0, -config.physics.boardHeight, 0.3);
+  root.add(manualPivot);
   const body = new THREE.Group();
+  body.position.set(0, config.physics.boardHeight, -0.3);
   const model = person.scene;
   model.rotation.y = Math.PI * 0.46;
   model.position.y = -0.02;
@@ -57,14 +61,14 @@ export function createSkater(person, board, wind) {
     }
   });
   body.add(model);
-  root.add(body);
+  manualPivot.add(body);
 
   const deck = board.scene;
   deck.scale.setScalar(1.35);
-  deck.position.y = -0.16;
+  deck.position.set(0, config.physics.boardHeight - 0.16, -0.3);
   deck.rotation.y = Math.PI / 2;
   deck.traverse((object) => { if (object.isMesh) object.castShadow = true; });
-  root.add(deck);
+  manualPivot.add(deck);
   const mixer = new THREE.AnimationMixer(model);
   if (person.animations.length) mixer.clipAction(person.animations[0]).play();
 
@@ -76,6 +80,7 @@ export function createSkater(person, board, wind) {
   const joints = {
     spine: bone('spine_02'), head: bone('head'),
     leftArm: bone('upperarm_l'), rightArm: bone('upperarm_r'),
+    leftElbow: bone('lowerarm_l'), rightElbow: bone('lowerarm_r'),
     leftThigh: bone('thigh_l'), rightThigh: bone('thigh_r'),
     leftCalf: bone('calf_l'), rightCalf: bone('calf_r'),
     leftFoot: bone('foot_l'), rightFoot: bone('foot_r'),
@@ -88,6 +93,7 @@ export function createSkater(person, board, wind) {
   const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
   const from = new THREE.Vector3(), to = new THREE.Vector3();
   const parentRotation = new THREE.Quaternion(), rotation = new THREE.Quaternion();
+  const modelRotation = new THREE.Quaternion(), partialRotation = new THREE.Quaternion();
   const ankle = (calf, result) => calf.localToWorld(result.set(0, 0.38, 0));
   const moveFoot = (foot, before, after) => {
     foot.parent.worldToLocal(before);
@@ -109,6 +115,18 @@ export function createSkater(person, board, wind) {
       }
     }
   };
+  const balanceArm = (joint, elbow, side, amount) => {
+    joint.getWorldPosition(origin);
+    elbow.getWorldPosition(end);
+    from.subVectors(end, origin).normalize();
+    model.getWorldQuaternion(modelRotation);
+    to.set(side, -0.25, 0.12).normalize().applyQuaternion(modelRotation);
+    rotation.setFromUnitVectors(from, to);
+    partialRotation.identity().slerp(rotation, amount);
+    joint.parent.getWorldQuaternion(parentRotation);
+    partialRotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+    joint.quaternion.premultiply(partialRotation);
+  };
   return {
     root,
     update(dt, time, player) {
@@ -120,22 +138,29 @@ export function createSkater(person, board, wind) {
       const charge = player.charging ? player.charge / config.physics.maxChargeTime : 0;
       const speed = player.speed / config.physics.maxSpeed;
       const balance = Math.sin(time * 2.2) * (0.03 + speed * 0.05);
+      const manual = player.manual;
+      manualPivot.rotation.x = manual * (config.physics.manualPitch + Math.sin(time * 2.5) * 0.015);
       const pushPhase = 1 - player.pushTimer / config.physics.pushInterval;
       const push = player.grounded && player.pushTimer > 0 ? Math.sin(Math.PI * pushPhase) : 0;
       body.rotation.z = -player.turn * 0.15 + balance;
-      body.rotation.x = -0.035 - charge * 0.1;
-      body.position.y = -0.02 * player.landing;
-      body.scale.y = 1 - charge * 0.15 - player.landing * 0.05;
-      joints.spine.rotateX(-0.06 - charge * 0.13);
+      body.rotation.x = -0.035 - charge * 0.1 - manual * 0.16;
+      body.position.y = config.physics.boardHeight - 0.02 * player.landing;
+      body.scale.y = 1 - charge * 0.15 - player.landing * 0.05 - manual * 0.06;
+      joints.spine.rotateX(-0.06 - charge * 0.13 - manual * 0.08);
       joints.head.rotateY(0.7);
       joints.leftArm.rotateZ(-0.1 - speed * 0.1 - player.turn * 0.1 + balance);
       joints.rightArm.rotateZ(0.1 + speed * 0.1 - player.turn * 0.1 + balance);
       joints.rightArm.rotateX(push * 0.2);
 
       model.updateWorldMatrix(true, true);
+      if (manual > 0) {
+        balanceArm(joints.leftArm, joints.leftElbow, 1, manual * 0.9);
+        balanceArm(joints.rightArm, joints.rightElbow, -1, manual * 0.9);
+        model.updateWorldMatrix(true, true);
+      }
       ankle(joints.leftCalf, leftBefore);
       ankle(joints.rightCalf, rightBefore);
-      const bend = 0.08 + charge * 0.28 + player.landing * 0.14;
+      const bend = 0.16 + charge * 0.28 + player.landing * 0.14 + manual * 0.25;
       joints.leftThigh.rotateX(bend);
       joints.rightThigh.rotateX(bend);
       joints.leftCalf.rotateX(-bend * 1.5);

@@ -22,6 +22,7 @@ export class SkatePhysics {
     this.grounded = true;
     this.pushTimer = 0;
     this.pushApplied = false;
+    this.manual = 0;
     this.landing = 0;
     this.normal = { x: 0, y: 1, z: 0 };
   }
@@ -54,7 +55,7 @@ export class SkatePhysics {
     if (!this.grounded) {
       this.pushTimer = 0;
       this.pushApplied = false;
-    } else if (this.pushTimer === 0 && input.push && !input.brake && !this.charging) {
+    } else if (this.pushTimer === 0 && input.push && !input.brake && !this.charging && this.manual < 0.05) {
       this.pushTimer = p.pushInterval;
       this.pushApplied = false;
     }
@@ -66,6 +67,10 @@ export class SkatePhysics {
         this.pushApplied = true;
       }
     }
+
+    const manualTarget = input.manual && this.grounded && this.speed >= p.manualMinSpeed &&
+      !input.push && !input.brake && !this.charging && this.pushTimer === 0 ? 1 : 0;
+    this.manual += (manualTarget - this.manual) * (1 - Math.exp(-p.manualResponse * dt));
 
     const steering = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const turnTarget = steering * (this.grounded ? 1 : p.airSteeringFactor);
@@ -79,7 +84,7 @@ export class SkatePhysics {
       // The surface normal supplies the downhill component along the board.
       const slope = (ground.normal.x * dx + ground.normal.z * dz) / Math.max(ground.normal.y, p.minGroundNormalY);
       this.speed += p.slopeForce * slope * dt;
-      this.speed -= (p.rollingFriction + (input.brake ? p.brake : 0)) * dt;
+      this.speed -= (p.rollingFriction + this.manual * p.manualDrag + (input.brake ? p.brake : 0)) * dt;
     }
     this.speed -= p.airResistance * this.speed * this.speed * dt;
     this.speed = clamp(this.speed, 0, p.maxSpeed);
