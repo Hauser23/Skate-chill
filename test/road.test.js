@@ -42,12 +42,17 @@ test('ocean horizon follows the player and animates while nearby chunks stay in 
     sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), ocean,
   });
   const horizon = scene.getObjectByName('ocean-horizon');
+  const surface = scene.getObjectByName('ocean-surface');
   const chunks = scene.children.filter((child) => child.name === 'road-chunk');
   world.update(0, 0, 8, 0);
   world.update(20, 2, -10, 30);
   assert.deepEqual(horizon.position.toArray(), [20, 2, -10]);
   assert.equal(horizon.material.uniforms.time.value, 30);
   assert.equal(horizon.material.uniforms.footage.value, ocean);
+  assert.deepEqual(surface.position.toArray(), [20, -10, -10]);
+  assert.equal(surface.material.uniforms.time.value, 30);
+  assert.ok(surface.geometry.getAttribute('position').count > 1000);
+  assert.ok(!chunks.some((chunk) => chunk.children.includes(surface)));
   assert.equal(scene.getObjectByName('distant-hills'), undefined);
   assert.equal(scene.getObjectByName('coastal-water'), undefined);
   assert.ok(chunks.every((chunk) => chunk.position.length() === 0));

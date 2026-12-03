@@ -153,7 +153,7 @@ function makeHorizon(ocean) {
         float sunGlow = exp(-sunAngle * 7.5);
         float angle = atan(d.z, d.x);
         vec2 videoUv = vec2(0.5 + (angle + 1.50) * 0.55,
-          clamp(0.30 + elevation * 1.4, 0.04, 0.70));
+          clamp(0.34 + elevation * 1.4, 0.34, 0.70));
         vec3 video = pow(texture2D(footage, videoUv).rgb, vec3(2.2));
         vec3 sky = video;
         sky += vec3(0.24, 0.09, 0.01) * sunGlow;
@@ -163,16 +163,60 @@ function makeHorizon(ocean) {
         vec3 cloudColor = mix(vec3(0.065, 0.025, 0.018), vec3(0.38, 0.12, 0.025), sunGlow);
         sky = mix(sky, cloudColor, coverage * 0.9);
         sky = mix(sky, vec3(1.0, 0.79, 0.43), 1.0 - smoothstep(0.018, 0.023, sunAngle));
-        float haze = 1.0 - smoothstep(0.0, 0.06, max(-elevation, 0.0));
-        vec3 sea = mix(video, vec3(0.38, 0.16, 0.065), haze * 0.40);
-        vec3 color = mix(sea, sky, smoothstep(-0.004, 0.004, elevation));
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(sky, 1.0);
       }`,
   });
   const horizon = new THREE.Mesh(new THREE.SphereGeometry(750, 64, 32), material);
   horizon.name = 'ocean-horizon';
-  horizon.renderOrder = -1;
+  horizon.renderOrder = -2;
   return horizon;
+}
+
+function makeOcean() {
+  const geometry = new THREE.PlaneGeometry(2000, 2000, 160, 160);
+  geometry.rotateX(-Math.PI / 2);
+  const ocean = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: `uniform float time;
+      varying vec3 vWorld;
+      void main() {
+        vec4 world = modelMatrix * vec4(position, 1.0);
+        world.y += sin(world.x * 0.045 + world.z * 0.055 + time * 0.5) * 0.8;
+        world.y += sin(world.x * -0.07 + world.z * 0.085 - time * 0.4) * 0.45;
+        vWorld = world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `uniform float time;
+      varying vec3 vWorld;
+      void main() {
+        vec2 p = vWorld.xz;
+        float a = p.x * 0.045 + p.y * 0.055 + time * 0.5;
+        float b = p.x * -0.07 + p.y * 0.085 - time * 0.4;
+        float c = p.x * 0.16 + p.y * 0.22 + time * 0.85;
+        float d = p.x * -0.23 + p.y * 0.31 - time * 0.7;
+        vec2 slope = vec2(0.036, 0.044) * cos(a)
+          + vec2(-0.0315, 0.0383) * cos(b)
+          + vec2(0.055, 0.075) * cos(c)
+          + vec2(-0.046, 0.062) * cos(d);
+        vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
+        vec3 viewDir = normalize(cameraPosition - vWorld);
+        vec3 sunDir = normalize(vec3(21.0, 23.0, -298.0));
+        float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
+        float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
+        vec3 color = mix(vec3(0.025, 0.045, 0.055), vec3(0.13, 0.13, 0.12), waves);
+        float reflectionPath = exp(-abs(p.x - cameraPosition.x + (p.y - cameraPosition.z) * 0.07) * 0.008);
+        color += vec3(1.0, 0.48, 0.14) * specular * reflectionPath * 1.2;
+        float distanceFade = smoothstep(150.0, 1000.0, length(cameraPosition.xz - p));
+        color = mix(color, vec3(0.27, 0.17, 0.12), distanceFade * 0.4);
+        gl_FragColor = vec4(color, 1.0);
+      }`,
+  }));
+  ocean.name = 'ocean-surface';
+  ocean.frustumCulled = false;
+  ocean.renderOrder = -1;
+  return ocean;
 }
 
 function smoothstep(value) {
@@ -340,7 +384,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.environment = sky;
   scene.environmentIntensity = 0.25;
   const horizon = makeHorizon(ocean);
-  scene.add(horizon);
+  const oceanSurface = makeOcean();
+  scene.add(horizon, oceanSurface);
   const sunGlow = makeSunGlow();
   const lensFlare = makeLensFlare();
   scene.add(sunGlow, lensFlare);
@@ -476,6 +521,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       syncChunks(z);
       horizon.position.set(x, y, z);
       horizon.material.uniforms.time.value = time;
+      oceanSurface.position.set(x, y - 12, z);
+      oceanSurface.material.uniforms.time.value = time;
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
           const fade = smoothstep((Math.abs(z - palm.position.z) - 75) / 155);
