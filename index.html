@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#c77854" />
+    <title>Skate Chill — carretera al atardecer</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="game"></div>
+      <div class="interface">
+        <header class="topbar">
+          <div class="brand"><span class="brand-mark">S<span>✳</span></span><span>SKATE<br />CHILL</span></div>
+          <div class="top-note"><span class="status-dot"></span> UN PASEO AL ATARDECER</div>
+          <div class="session-label">COSTA · 01</div>
+        </header>
+
+        <main class="intro">
+          <p class="eyebrow"><span></span> TU MOMENTO, TU RITMO</p>
+          <h1>La carretera<br /><em>es tuya.</em></h1>
+          <p class="intro-copy">Una tabla, el mar y el último sol del día.<br />No hay prisa. Solo sigue adelante.</p>
+        </main>
+
+        <aside class="speed-panel" aria-label="Velocidad">
+          <div class="panel-label"><span>VELOCIDAD</span><span class="panel-dash">↗</span></div>
+          <div class="speed-line"><strong id="speed">00</strong><span>KM/H</span></div>
+          <div class="speed-meter"><span id="speed-fill"></span></div>
+          <div class="speed-caption">A TU PROPIO RITMO</div>
+        </aside>
+
+        <footer class="bottom-bar">
+          <div class="controls">
+            <div class="control"><span class="key">W</span><span>IMPULSAR</span></div>
+            <div class="control"><span class="key">S</span><span>FRENAR</span></div>
+            <div class="control"><span class="key">A</span><span class="key">D</span><span>GIRAR</span></div>
+            <div class="control"><span class="key key-wide">ESPACIO</span><span>OLLIE</span></div>
+            <div class="control"><span class="key">R</span><span>REINICIAR</span></div>
+          </div>
+          <div class="footer-note">MANTÉN ESPACIO Y SUELTA PARA SALTAR <span>↗</span></div>
+        </footer>
+      </div>
+      <div id="error" role="alert" hidden></div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
