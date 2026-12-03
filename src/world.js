@@ -270,7 +270,7 @@ function palmGroundHeight(distance, z) {
 }
 
 function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false, detailed = false) {
-  const vertices = [], uvs = [], indices = [], colors = [], reliefs = [], normals = [];
+  const vertices = [], uvs = [], indices = [], reliefs = [], normals = [];
   const rows = CHUNK_LENGTH / 2;
   const columns = 10;
   const heightAt = (distance, z) => decorative
@@ -284,17 +284,6 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false, 
       vertices.push(roadCenter(z) + side * distance, height, z);
       reliefs.push(side < 0 || decorative ? height - roadHeight(z) : 0);
       uvs.push(distance / 5, z / 5);
-      const column = j * 10 / columns;
-      const rock = side < 0 ? smoothstep((column - 1) / 3) : 0;
-      const shade = 0.72 + 0.12 * Math.sin(z * 0.16 + column * 2.1) + 0.08 * Math.sin(z * 0.37 - column) -
-        rock * 0.12 * (0.5 + 0.5 * Math.sin(column * 2.4 + z * 0.035));
-      const patch = Math.sin(z * 0.055 + distance * 0.21) + 0.6 * Math.sin(z * 0.12 - distance * 0.13);
-      const vegetation = smoothstep((patch + 0.75) / 1.25) * smoothstep((distance - 9) / 5);
-      colors.push(
-        shade * THREE.MathUtils.lerp(1 - rock * 0.12, 0.16, vegetation),
-        shade * THREE.MathUtils.lerp(0.92 - rock * 0.13, 1.0, vegetation),
-        shade * THREE.MathUtils.lerp(0.78 - rock * 0.12, 0.13, vegetation),
-      );
       if (detailed) {
         const step = 0.1;
         const across = (heightAt(distance + step, z) - heightAt(distance - step, z)) / (2 * step);
@@ -317,7 +306,7 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false, 
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
-  updateGeometry(mesh.geometry, vertices, uvs, indices, colors);
+  updateGeometry(mesh.geometry, vertices, uvs, indices);
   if (detailed) {
     const normal = mesh.geometry.getAttribute('normal');
     normal.array.set(normals);
@@ -482,7 +471,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
     };
   }
   const hillMaterial = dirt.clone();
-  hillMaterial.vertexColors = true;
+  hillMaterial.color.set('#ffffff');
   hillMaterial.flatShading = true;
   hillMaterial.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader

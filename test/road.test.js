@@ -255,13 +255,8 @@ test('chunks reuse textured terrain and palms over long journeys without grass m
   const centerChunk = chunks.find((chunk) => chunk.userData.index === 0);
   const bank = centerChunk.getObjectByName('terrain-left');
   assert.ok(bank.material.map);
-  const colors = bank.geometry.getAttribute('color');
-  let green = 0, earth = 0;
-  for (let i = 0; i < colors.count; i++) {
-    if (colors.getY(i) > colors.getX(i) * 1.4) green++;
-    if (colors.getX(i) > colors.getY(i)) earth++;
-  }
-  assert.ok(green > 0 && earth > 0);
+  assert.equal(bank.material.vertexColors, false);
+  assert.equal(bank.geometry.getAttribute('color'), undefined);
 });
 
 test('distant palms disappear and reappear beside recycled terrain', () => {
