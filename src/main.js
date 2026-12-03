@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { SkatePhysics } from './physics.js';
 import { createWorld } from './world.js';
 import { createSkater } from './skater.js';
+import { createWind } from './wind.js';
 import './style.css';
 
 const container = document.querySelector('#game');
@@ -45,10 +46,11 @@ async function startGame() {
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
-  const world = createWorld(scene, { sky, asphalt, ground });
+  const wind = createWind();
+  const world = createWorld(scene, { sky, asphalt, ground, wind });
   const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
-  const skater = createSkater(person, board);
+  const skater = createSkater(person, board, wind);
   scene.add(skater.root);
   const camera = new THREE.PerspectiveCamera(config.camera.fov, window.innerWidth / window.innerHeight, 0.1, 1200);
   const cameraHeading = { value: 0 };
@@ -128,12 +130,10 @@ async function startGame() {
     normal.set(player.normal.x, player.normal.y, player.normal.z).normalize();
     skater.root.quaternion.setFromUnitVectors(up, normal);
     skater.root.rotateY(player.heading);
-    world.update(player.x, player.y, player.z, now / 1000);
-    skater.body.rotation.z = -player.turn * 0.12;
-    const crouch = player.charging ? player.charge / config.physics.maxChargeTime : 0;
-    skater.body.position.y = -0.18 * crouch - 0.12 * player.landing;
-    skater.body.scale.y = 1 - 0.13 * crouch - 0.08 * player.landing;
-    skater.mixer.update(elapsed);
+    const time = now / 1000;
+    wind.time.value = time;
+    world.update(player.x, player.y, player.z, time);
+    skater.update(elapsed, time, player, input);
     updateCamera(elapsed);
     const kmh = Math.round(player.speed * 3.6);
     speedLabel.textContent = String(kmh).padStart(2, '0');

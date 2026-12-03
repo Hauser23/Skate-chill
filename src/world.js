@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addGrassWind } from './wind.js';
 
 const roadWidth = 12;
 const roadStart = 35;
@@ -104,14 +105,17 @@ function terrain(scene, side, material) {
   return mesh;
 }
 
-function addGrass(scene, ground) {
+function addGrass(scene, ground, wind) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([
     -0.05, 0, 0, 0.05, 0, 0, 0.03, 0.3, 0,
     0, 0, -0.05, 0, 0, 0.05, 0, 0.28, 0.02,
+    -0.07, 0, -0.03, 0.03, 0, 0.05, -0.02, 0.24, 0.02,
   ], 3));
   geometry.computeVertexNormals();
-  const grass = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: '#6f7048', roughness: 1, side: THREE.DoubleSide }), 1000);
+  const grassMaterial = new THREE.MeshStandardMaterial({ color: '#a2a174', roughness: 1, side: THREE.DoubleSide });
+  addGrassWind(grassMaterial, wind);
+  const grass = new THREE.InstancedMesh(geometry, grassMaterial, 2200);
   const dummy = new THREE.Object3D();
   const ray = new THREE.Raycaster();
   const origin = new THREE.Vector3();
@@ -119,7 +123,7 @@ function addGrass(scene, ground) {
   let state = 345;
   const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
   for (let i = 0; i < grass.count; i++) {
-    const z = 25 - rand() * 320;
+    const z = 25 - rand() * (i < 1400 ? 85 : 320);
     const x = roadCenter(z) + (rand() > 0.5 ? 1 : -1) * (9.5 + rand() * 20);
     origin.set(x, 100, z);
     ray.set(origin, down);
@@ -129,6 +133,8 @@ function addGrass(scene, ground) {
     dummy.scale.setScalar(0.5 + rand());
     dummy.updateMatrix();
     grass.setMatrixAt(i, dummy.matrix);
+    const color = new THREE.Color().setHSL(0.12 + rand() * 0.06, 0.22, 0.38 + rand() * 0.2);
+    grass.setColorAt(i, color);
   }
   grass.instanceMatrix.needsUpdate = true;
   scene.add(grass);
@@ -204,7 +210,7 @@ function makeStreetlight(z) {
   return pole;
 }
 
-export function createWorld(scene, { sky, asphalt, ground }) {
+export function createWorld(scene, { sky, asphalt, ground, wind }) {
   scene.fog = new THREE.FogExp2('#bd8d70', 0.0038);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
@@ -242,7 +248,7 @@ export function createWorld(scene, { sky, asphalt, ground }) {
   hillMaterial.vertexColors = true;
   const bank = terrain(scene, -1, hillMaterial);
   const rightBank = terrain(scene, 1, hillMaterial);
-  addGrass(scene, [bank, rightBank]);
+  addGrass(scene, [bank, rightBank], wind);
 
   for (let i = 0; i < 17; i++) {
     const z = 12 - i * 18;

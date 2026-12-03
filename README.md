@@ -17,9 +17,11 @@ Para generar una versión estática con rutas relativas, ejecuta `npm run build`
 
 Los recursos están incluidos localmente; no requieren CDN ni descargas al jugar. La escena usa WebGL y sombras dinámicas.
 
+El skater adopta una postura lateral y reacciona al impulso, los giros y los saltos. El pasto, la ropa y el cabello responden a un viento visual compartido; no modifica la física de la tabla.
+
 ## Recursos de terceros
 
 Los siguientes recursos se distribuyen bajo [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
 
 - [Victoria Sunset](https://polyhaven.com/a/victoria_sunset), [Asphalt 06](https://polyhaven.com/a/asphalt_06) y [Grass Ground](https://polyhaven.com/a/grass_ground), de Poly Haven.
-- [Personaje base](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) y [monopatín](https://www.innerscene.com/tools/library/3d-parts/skateboard-a7585732), de Innerscene. El personaje se adapta con materiales y un estampado propios.
+- [Personaje base](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) y [monopatín](https://www.innerscene.com/tools/library/3d-parts/skateboard-a7585732), de Innerscene. El personaje se adapta con materiales y movimientos propios.
