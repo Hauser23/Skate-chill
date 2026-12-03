@@ -15,7 +15,7 @@ Abre la dirección local que muestra Vite en un navegador con WebGL y usa un tec
 
 Para generar una versión estática con rutas relativas, ejecuta `npm run build`. Esta primera etapa es un prototipo sin objetivos ni puntuación.
 
-Los recursos están incluidos localmente; no requieren CDN ni descargas al jugar. La escena usa WebGL y sombras dinámicas.
+Los recursos del juego están incluidos localmente; no requieren CDN ni descargas al jugar. La escena usa WebGL y sombras dinámicas. En el reproductor, pulsa «+» para elegir archivos de audio locales que tengas autorización para usar; las canciones se reproducen en orden aleatorio. Para mostrar el artista, usa nombres de archivo con el formato «Artista - Canción». El juego no incluye música y debes volver a seleccionar tus archivos al recargar la página.
 
 El skater adopta una postura lateral y reacciona al impulso, los giros y los saltos. Una brisa que viene del mar mueve la camiseta holgada y el cabello hasta los hombros. La ropa y el cabello responden con inercia y al avance, sin modificar la física de la tabla; sus parámetros se ajustan en `config.wind` y `config.character` dentro de `src/config.js`.
 La pose se anima por separado de la física: los pies siguen los trucks mediante IK, salvo el pie que empuja, y las rodillas se flexionan hacia delante. La flexión, la inclinación y la recuperación se ajustan en `config.character` dentro de `src/config.js`. Una superficie de agua 3D con olas permanece en el horizonte mientras las nubes se desplazan lentamente; postes y palmeras permanecen junto a la carretera.

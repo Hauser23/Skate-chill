@@ -42,15 +42,24 @@ h1 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp
 h1 em { font-weight: 400; color: #ffe0ad; }
 .intro-copy { margin-top: 21px; font-size: 12px; line-height: 1.8; color: rgba(255, 244, 224, .86); }
 
-.speed-panel { position: absolute; right: 3%; bottom: 13%; width: 110px; padding: 10px 12px; border: 1px solid rgba(255, 238, 215, .25); background: rgba(35, 30, 30, .32); }
-.panel-label { display: flex; justify-content: space-between; align-items: center; font-size: 8px; font-weight: 700; letter-spacing: .16em; }
-.panel-dash { font-size: 14px; opacity: .8; }
-.speed-line { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
-.speed-line strong { font-family: Georgia, serif; font-size: 35px; font-weight: 400; letter-spacing: -.05em; }
-.speed-line > span { font-size: 8px; font-weight: 700; letter-spacing: .08em; }
-.speed-meter { height: 2px; background: rgba(255, 244, 224, .3); }
-.speed-meter span { display: block; height: 100%; width: 0; background: #f8d69e; transition: width .1s; }
-.speed-caption { display: none; }
+.music-panel { position: absolute; left: 3%; top: 3%; display: flex; align-items: center; gap: 11px; width: min(330px, calc(100vw - 32px)); min-height: 98px; padding: 10px; pointer-events: auto; border: 1px solid rgba(255, 247, 232, .35); border-radius: 20px; background: linear-gradient(135deg, rgba(255, 229, 205, .24), rgba(58, 31, 32, .52)); box-shadow: 0 16px 45px rgba(32, 13, 14, .3), inset 0 1px rgba(255, 255, 255, .3); backdrop-filter: blur(20px) saturate(1.35); -webkit-backdrop-filter: blur(20px) saturate(1.35); }
+.music-art { display: grid; flex: 0 0 74px; height: 74px; place-items: center; overflow: hidden; border: 1px solid rgba(255, 245, 225, .25); border-radius: 12px; background: radial-gradient(circle at 50% 40%, #f6bd76 0 13%, transparent 14%), linear-gradient(165deg, #dd7d4d, #743f63 58%, #302849); box-shadow: inset 0 1px 5px rgba(255, 255, 255, .2); }
+.music-art span { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(255, 244, 224, .55); border-radius: 50%; color: #fff3df; font-size: 22px; }
+.music-info { min-width: 0; flex: 1; }
+.music-info strong, .music-info span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.music-info strong { font-size: 13px; white-space: nowrap; }
+.music-info #music-artist { margin-top: 5px; color: rgba(255, 241, 220, .76); font-size: 10px; line-height: 1.3; }
+.music-info #music-status { margin-top: 4px; color: #ffe0ad; font-size: 9px; line-height: 1.3; }
+.music-info #music-status:empty { display: none; }
+.music-controls { display: flex; align-items: center; gap: 5px; }
+.music-controls button { display: grid; place-items: center; flex: none; padding: 0; border: 0; color: #fff3df; background: transparent; cursor: pointer; }
+.music-controls button:disabled { opacity: .4; cursor: default; }
+.music-controls button:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
+.music-controls .music-play { width: 34px; height: 34px; border-radius: 50%; background: #fff3df; color: #3b2425; font-size: 14px; }
+.music-next { width: 24px; height: 32px; font-size: 12px; }
+.music-add { width: 25px; height: 32px; font-size: 23px; }
+.speed-number { position: absolute; right: 3%; bottom: 17px; display: flex; align-items: baseline; gap: 5px; color: #fff3df; font: 700 20px/24px Arial, Helvetica, sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 12px rgba(32, 13, 14, .7); }
+.speed-unit { font: 700 8px Arial, Helvetica, sans-serif; letter-spacing: .12em; }
 
 .bottom-bar { position: absolute; bottom: 0; left: 0; right: 0; min-height: 58px; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 10px 24px; opacity: .8; }
 .controls { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
@@ -68,9 +77,9 @@ h1 em { font-weight: 400; color: #ffe0ad; }
   .session-label { margin-left: auto; }
   .intro { left: 6%; top: 19%; }
   .intro-copy { font-size: 11px; }
-  .speed-panel { right: 5%; bottom: 19%; width: 100px; padding: 10px; }
-  .speed-line strong { font-size: 37px; }
-  .bottom-bar { padding: 14px 20px; min-height: 100px; }
+  .music-panel { left: 16px; top: 16px; }
+  .speed-number { right: 16px; bottom: 38px; }
+  .bottom-bar { padding: 14px 60px 14px 20px; min-height: 100px; }
   .controls { gap: 10px 14px; }
   .footer-note { display: none; }
 }
@@ -79,6 +88,6 @@ h1 em { font-weight: 400; color: #ffe0ad; }
   .intro { top: 20%; }
   h1 { font-size: 38px; }
   .intro-copy { display: none; }
-  .speed-panel { bottom: 24%; }
+  .speed-number { bottom: 18px; }
   .bottom-bar { min-height: 60px; padding-top: 10px; padding-bottom: 10px; }
 }

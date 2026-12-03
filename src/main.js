@@ -11,14 +11,14 @@ import { createWorld } from './world.js';
 import { createSkater } from './skater.js';
 import { createWind } from './wind.js';
 import { createBoostEffects } from './boost-effects.js';
+import { createMusicPlayer } from './music.js';
 import './style.css';
 
 const container = document.querySelector('#game');
 const speedLabel = document.querySelector('#speed');
-const speedFill = document.querySelector('#speed-fill');
-const moveStatus = document.querySelector('#move-status');
 const error = document.querySelector('#error');
 
+createMusicPlayer();
 startGame().catch((cause) => {
   console.error('No se pudo iniciar Skate Chill:', cause);
   error.textContent = 'No se pudo iniciar el juego o cargar sus recursos locales. Comprueba WebGL y vuelve a cargar la página.';
@@ -164,6 +164,8 @@ async function startGame() {
   }
 
   window.addEventListener('keydown', (event) => {
+    if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [contenteditable="true"]')
+      && (event.code === 'Space' || event.code === 'Enter')) return;
     if (event.code in keyMap || ['Space', 'KeyR'].includes(event.code)) event.preventDefault();
     if (held.has(event.code)) return;
     held.add(event.code);
@@ -240,10 +242,7 @@ async function startGame() {
     boostEffects.update(elapsed, time, player, input, camera, renderer.getPixelRatio());
     world.update(player.x, player.y, player.z, time, camera);
     world.updateLensFlare(camera);
-    const kmh = Math.round(player.speed * 3.6);
-    speedLabel.textContent = String(kmh).padStart(2, '0');
-    speedFill.style.width = `${player.speed / config.physics.boostMaxSpeed * 100}%`;
-    moveStatus.textContent = player.manual > 0.5 ? 'MANUAL' : input.boost ? 'IMPULSO EXTRA' : 'A TU PROPIO RITMO';
+    speedLabel.textContent = String(Math.round(player.speed * 3.6));
     composer.render();
     requestAnimationFrame(frame);
   }

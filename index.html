@@ -22,12 +22,22 @@
           <p class="intro-copy">Una tabla, el mar y el último sol del día.<br />No hay prisa. Solo sigue adelante.</p>
         </main>
 
-        <aside class="speed-panel" aria-label="Velocidad">
-          <div class="panel-label"><span>VELOCIDAD</span><span class="panel-dash">↗</span></div>
-          <div class="speed-line"><strong id="speed">00</strong><span>KM/H</span></div>
-          <div class="speed-meter"><span id="speed-fill"></span></div>
-          <div id="move-status" class="speed-caption">A TU PROPIO RITMO</div>
+        <aside class="music-panel" aria-label="Reproductor de música">
+          <div class="music-art" aria-hidden="true"><span>♪</span></div>
+          <div class="music-info">
+            <strong id="music-title">Tu música</strong>
+            <span id="music-artist">Elige archivos para escuchar</span>
+            <span id="music-status" role="status"></span>
+          </div>
+          <div class="music-controls">
+            <button id="music-play" class="music-play" type="button" aria-label="Reproducir" disabled><span aria-hidden="true">▶</span></button>
+            <button id="music-next" class="music-next" type="button" aria-label="Siguiente canción aleatoria" title="Siguiente canción aleatoria" disabled><span aria-hidden="true">▶▏</span></button>
+            <button id="music-add" class="music-add" type="button" aria-label="Elegir archivos de música" title="Elegir archivos de música"><span aria-hidden="true">＋</span></button>
+          </div>
+          <input id="music-files" type="file" accept="audio/*" multiple hidden />
+          <audio id="music-audio" preload="metadata"></audio>
         </aside>
+        <output class="speed-number" aria-label="Velocidad en kilómetros por hora"><span id="speed">0</span><span class="speed-unit">km/h</span></output>
 
         <footer class="bottom-bar">
           <div class="controls">
