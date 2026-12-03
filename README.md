@@ -19,6 +19,8 @@ Los recursos están incluidos localmente; no requieren CDN ni descargas al jugar
 
 El skater adopta una postura lateral y reacciona al impulso, los giros y los saltos. El pasto, la ropa y el cabello responden a un viento visual compartido; no modifica la física de la tabla.
 
+La carretera se genera en tramos continuos mientras avanzas. Mantén W para repetir los impulsos con el pie; la aceleración ocurre cuando el pie toca el suelo.
+
 ## Recursos de terceros
 
 Los siguientes recursos se distribuyen bajo [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
