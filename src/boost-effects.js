@@ -50,8 +50,7 @@ export function createBoostEffects(scene) {
 
   return {
     update(dt, time, player, input, camera, pixelRatio) {
-      const active = input.boost && !input.brake && !player.charging && player.speed > 1;
-      const target = active ? Math.min(player.speed / 12, 1) : 0;
+      const target = player.speed > 0 ? 0.15 + 0.85 * Math.min(player.speed / 12, 1) : 0;
       material.uniforms.intensity.value = THREE.MathUtils.damp(material.uniforms.intensity.value, target, 5, dt);
       material.uniforms.travel.value = (material.uniforms.travel.value + dt * (3 + player.speed * 0.45)) % 22;
       material.uniforms.time.value = time;
