@@ -135,3 +135,20 @@ test('chunks reuse textured terrain and palms over long journeys without grass m
   }
   assert.ok(green > 0 && earth > 0);
 });
+
+test('distant palms disappear and reappear beside recycled terrain', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), ocean: new THREE.Texture(),
+  });
+  for (const z of [8, -4000, 8]) {
+    world.update(roadCenter(z), roadHeight(z), z, 10);
+    const palms = scene.children
+      .filter((child) => child.name === 'road-chunk')
+      .flatMap((chunk) => chunk.children.filter((child) => child.name === 'roadside-palm'));
+    const near = palms.filter((palm) => Math.abs(palm.position.z - z) < 40);
+    const distant = palms.filter((palm) => Math.abs(palm.position.z - z) > 85);
+    assert.ok(near.length > 0 && near.every((palm) => palm.visible));
+    assert.ok(distant.length > 0 && distant.every((palm) => !palm.visible));
+  }
+});

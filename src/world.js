@@ -62,8 +62,8 @@ function makeSunGlow() {
       }`,
     fragmentShader: `varying vec2 vUv;
       void main() {
-        float halo = exp(-length(vUv) * 6.0) * 0.38;
-        gl_FragColor = vec4(1.0, 0.58, 0.22, halo);
+        float halo = exp(-length(vUv) * 5.0) * 0.48;
+        gl_FragColor = vec4(1.0, 0.35, 0.08, halo);
       }`,
   }));
   glow.frustumCulled = false;
@@ -100,13 +100,13 @@ function makeLensFlare() {
         vec2 s = vec2(sun.x * aspect, sun.y);
         vec2 delta = p - s;
         float radius = length(delta);
-        float halo = glow(p, s, 0.26) * 0.24;
-        float ring = exp(-pow((radius - 0.14) * 50.0, 2.0)) * 0.035;
+        float halo = glow(p, s, 0.28) * 0.48;
+        float ring = exp(-pow((radius - 0.14) * 38.0, 2.0)) * 0.12;
         float ghosts = hexGhost(p, s * 0.55, 0.055) * 0.020
           + hexGhost(p, s * -0.12, 0.085) * 0.020
           + hexGhost(p, s * -0.50, 0.075) * 0.017
           + hexGhost(p, s * -0.85, 0.06) * 0.014;
-        vec3 color = vec3(1.0, 0.58, 0.21) * (halo + ring + ghosts);
+        vec3 color = vec3(1.0, 0.42, 0.08) * (halo + ring + ghosts);
         gl_FragColor = vec4(color, visibility);
       }`,
   }));
@@ -155,12 +155,15 @@ function makeHorizon(ocean) {
         vec2 videoUv = vec2(0.5 + (angle + 1.50) * 0.55,
           clamp(0.34 + elevation * 1.4, 0.34, 0.70));
         vec3 video = pow(texture2D(footage, videoUv).rgb, vec3(2.2));
-        vec3 sky = video;
-        sky += vec3(0.38, 0.12, 0.01) * sunGlow;
+        vec3 sky = video * vec3(0.75, 0.42, 0.15);
+        sky += vec3(0.38, 0.09, 0.005) * sunGlow;
         vec2 cloudUv = vec2(angle * 5.0 + time * drift, d.y * 7.0);
         float cloud = clouds(cloudUv);
         float coverage = smoothstep(0.39, 0.60, cloud) * smoothstep(0.045, 0.16, elevation);
-        vec3 cloudColor = mix(vec3(0.065, 0.025, 0.018), vec3(0.38, 0.12, 0.025), sunGlow);
+        float cloudBand = smoothstep(0.12, 0.16, d.y) * (1.0 - smoothstep(0.23, 0.30, d.y));
+        float bandNoise = clouds(vec2(angle * 8.0 + time * drift, d.y * 11.0 + 0.3 * sin(angle * 11.0)));
+        coverage = max(coverage, cloudBand * smoothstep(0.42, 0.60, bandNoise));
+        vec3 cloudColor = mix(vec3(0.035, 0.018, 0.014), vec3(0.25, 0.075, 0.018), sunGlow);
         sky = mix(sky, cloudColor, coverage * 0.9);
         sky = mix(sky, vec3(3.0, 1.3, 0.3), 1.0 - smoothstep(0.018, 0.023, sunAngle));
         gl_FragColor = vec4(sky, 1.0);
@@ -188,6 +191,8 @@ function makeOcean() {
         world.y += sin(world.x * -0.07 + world.z * 0.085 - time * 0.4) * 0.45;
         vWorld = world.xyz;
         gl_Position = projectionMatrix * viewMatrix * world;
+        // The ocean is a distant backdrop and must not cover the roadside terrain.
+        gl_Position.z = gl_Position.w * 0.9999;
       }`,
     fragmentShader: `uniform float time;
       varying vec3 vWorld;
@@ -297,8 +302,23 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false) 
 
 function makePalm(x, z, height, index) {
   const palm = new THREE.Group();
+  palm.name = 'roadside-palm';
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4d3e2f', roughness: 1, vertexColors: true });
   const leafMaterial = new THREE.MeshStandardMaterial({ color: '#303b2b', roughness: 1, side: THREE.DoubleSide });
+  const fadePalm = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vPalmZ;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vPalmZ = (modelMatrix * vec4(transformed, 1.0)).z;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vPalmZ;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float palmFade = 1.0 - smoothstep(50.0, 85.0, abs(cameraPosition.z - vPalmZ));
+        float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (palmFade <= dither) discard;`);
+  };
+  trunkMaterial.onBeforeCompile = fadePalm;
+  leafMaterial.onBeforeCompile = fadePalm;
   const trunkGeometry = new THREE.CylinderGeometry(0.09, 0.17, height, 8, 24);
   const trunkPositions = trunkGeometry.getAttribute('position');
   const bark = [];
@@ -474,7 +494,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       palm.position.set(roadCenter(z) - distance, surfaceHeight(distance, z, -1), z);
       palm.userData.baseHeight = palm.position.y;
       palm.userData.relief = palm.position.y - roadHeight(z);
-      palm.scale.y = 0.85 + (Math.abs(index + i) % 4) * 0.1;
+      palm.userData.baseScaleY = 0.85 + (Math.abs(index + i) % 4) * 0.1;
+      palm.scale.set(1, palm.userData.baseScaleY, 1);
       palm.rotation.y = (index + i) * 0.6;
     }
     const lampZ = zEnd + 30;
@@ -528,8 +549,10 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       oceanSurface.material.uniforms.time.value = time * 0.35;
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
-          const fade = smoothstep((Math.abs(z - palm.position.z) - 75) / 155);
+          const distance = Math.abs(z - palm.position.z);
+          const fade = smoothstep((distance - 75) / 155);
           palm.position.y = palm.userData.baseHeight - palm.userData.relief * fade;
+          palm.visible = distance < 85;
         }
       }
       sunGlow.position.set(x + 21, y + 23, z - 298);
