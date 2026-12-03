@@ -138,6 +138,7 @@ async function startGame() {
     world.update(player.x, player.y, player.z, time);
     skater.update(elapsed, time, player, input);
     updateCamera(elapsed);
+    world.updateLensFlare(camera);
     const kmh = Math.round(player.speed * 3.6);
     speedLabel.textContent = String(kmh).padStart(2, '0');
     speedFill.style.width = `${player.speed / config.physics.maxSpeed * 100}%`;

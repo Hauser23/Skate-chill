@@ -1,3 +1,5 @@
+import { config } from './config.js';
+
 export const CHUNK_LENGTH = 80;
 
 function hash(index, seed) {
@@ -20,7 +22,7 @@ export function roadCenter(z) {
 }
 
 export function roadHeight(z) {
-  const descent = 2.5 * Math.tanh(z / 75);
+  const descent = config.road.descent * (z - 8);
   const rolling = 0.65 * (smoothNoise(z - 8, 85, 918) - smoothNoise(0, 85, 918));
   const ramp = 1.1 * Math.exp(-(((z + 55) / 5) ** 2));
   return descent + rolling + ramp;

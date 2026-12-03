@@ -87,6 +87,45 @@ function makeSunGlow() {
   return glow;
 }
 
+function makeLensFlare() {
+  const flare = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { sun: { value: new THREE.Vector2() }, aspect: { value: 1 }, visibility: { value: 0 } },
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vScreen;
+      void main() {
+        vScreen = position.xy;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }`,
+    fragmentShader: `uniform vec2 sun;
+      uniform float aspect;
+      uniform float visibility;
+      varying vec2 vScreen;
+      float glow(vec2 p, vec2 center, float size) {
+        float distanceFromCenter = length(p - center) / size;
+        return exp(-distanceFromCenter * distanceFromCenter * 3.0);
+      }
+      void main() {
+        vec2 p = vec2(vScreen.x * aspect, vScreen.y);
+        vec2 s = vec2(sun.x * aspect, sun.y);
+        float halo = glow(p, s, 0.19) * 0.12;
+        float streak = exp(-abs(p.y - s.y) * 110.0 - abs(p.x - s.x) * 5.0) * 0.14;
+        float ghost1 = glow(p, s * 0.58, 0.06) * 0.13;
+        float ghost2 = glow(p, s * -0.32, 0.09) * 0.09;
+        float ghost3 = glow(p, s * -0.8, 0.05) * 0.1;
+        vec3 color = vec3(1.0, 0.55, 0.24) * (halo + streak + ghost1)
+          + vec3(0.55, 0.72, 1.0) * ghost2 + vec3(1.0, 0.72, 0.38) * ghost3;
+        gl_FragColor = vec4(color, visibility);
+      }`,
+  }));
+  flare.name = 'sun-lens-flare';
+  flare.frustumCulled = false;
+  flare.renderOrder = 1000;
+  return flare;
+}
+
 function makeDistantHills() {
   const hills = new THREE.Group();
   hills.name = 'distant-hills';
@@ -311,7 +350,8 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
   const clouds = makeCloudLayer();
   scene.add(hills, clouds);
   const sunGlow = makeSunGlow();
-  scene.add(sunGlow);
+  const lensFlare = makeLensFlare();
+  scene.add(sunGlow, lensFlare);
   scene.add(new THREE.HemisphereLight('#ffe0b1', '#594d50', 1.4));
   const sunlight = new THREE.DirectionalLight('#ffd29a', 2.6);
   sunlight.castShadow = true;
@@ -394,11 +434,12 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
   const raycaster = new THREE.Raycaster();
   const origin = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
+  const projectedSun = new THREE.Vector3();
   syncChunks(8);
   return {
     sampleGround(x, z) {
       syncChunks(z);
-      origin.set(x, 100, z);
+      origin.set(x, roadHeight(z) + 100, z);
       raycaster.set(origin, down);
       const chunk = chunks.get(chunkIndex(z));
       const hit = raycaster.intersectObjects(chunk.roads, false)[0] || raycaster.intersectObjects(chunk.banks, false)[0];
@@ -409,14 +450,24 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
       syncChunks(z);
       sea.material.uniforms.time.value = time;
       sea.position.x = x;
+      sea.position.y = roadHeight(z) - 12;
       sea.position.z = z;
-      hills.position.set(x, 0, z);
+      hills.position.set(x, roadHeight(z), z);
       hills.rotation.y = Math.sin(z * config.background.hillParallax) * 0.1;
       clouds.position.set(x, y, z);
       clouds.material.uniforms.time.value = time;
       sunGlow.position.set(x + 21, y + 23, z - 298);
       sunlight.position.set(x + 7, y + 18, z - 100);
       sunlight.target.position.set(x, y, z);
+    },
+    updateLensFlare(camera) {
+      camera.updateMatrixWorld();
+      projectedSun.copy(sunGlow.position).project(camera);
+      const uniforms = lensFlare.material.uniforms;
+      uniforms.sun.value.set(projectedSun.x, projectedSun.y);
+      uniforms.aspect.value = camera.aspect;
+      uniforms.visibility.value = projectedSun.z >= -1 && projectedSun.z <= 1 &&
+        Math.abs(projectedSun.x) <= 1 && Math.abs(projectedSun.y) <= 1 ? 1 : 0;
     },
   };
 }
