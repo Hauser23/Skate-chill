@@ -34,6 +34,19 @@ test('a push accelerates at foot contact and completes after releasing W', () =>
   assert.equal(player.pushTimer, 0);
 });
 
+test('two pushes from rest reach 50 km/h on flat ground', () => {
+  const player = new SkatePhysics(flat);
+  let contacts = 0;
+  let wasApplied = false;
+  for (let i = 0; i < 240 && contacts < 2; i++) {
+    player.step(1 / 120, { ...idle, push: true });
+    if (player.pushApplied && !wasApplied) contacts++;
+    wasApplied = player.pushApplied;
+  }
+  assert.equal(contacts, 2);
+  assert.equal(Math.round(player.speed * 3.6), 50);
+});
+
 test('manual requires speed and settles when released, braking or jumping', () => {
   const player = new SkatePhysics(flat);
   advance(player, 0.5, { ...idle, manual: true });

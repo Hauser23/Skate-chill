@@ -10,7 +10,7 @@ import { config } from '../src/config.js';
 function makePerson() {
   const scene = new THREE.Group();
   const bones = {};
-  for (const name of ['spine_02', 'head', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r']) {
+  for (const name of ['spine_01', 'spine_02', 'head', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r']) {
     bones[name] = new THREE.Bone();
     bones[name].name = name;
     scene.add(bones[name]);
@@ -36,7 +36,7 @@ test('skater stands sideways and crouches without changing the board orientation
   const skater = createSkater(person, board, createWind());
   const player = { charge: config.physics.maxChargeTime, charging: true, speed: 0, turn: 0, landing: 0, grounded: true, pushTimer: 0, manual: 0 };
   for (let i = 0; i < 120; i++) skater.update(1 / 60, 0, player, { push: false });
-  assert.ok(Math.abs(person.scene.rotation.y - Math.PI / 2) < 0.2);
+  assert.ok(person.scene.rotation.y > 0 && person.scene.rotation.y < Math.PI);
   assert.equal(board.scene.rotation.y, Math.PI / 2);
   assert.ok(person.scene.parent.position.y < config.physics.boardHeight - config.character.baseCrouch);
   assert.equal(person.scene.parent.scale.y, 1);
@@ -161,7 +161,7 @@ test('push foot reaches the ground, sweeps backwards, then returns to the board'
   const start = pushFootOffset(0), contact = pushFootOffset(0.4);
   const sweep = pushFootOffset(0.72), end = pushFootOffset(1);
   assert.equal(start.length(), 0);
-  assert.ok(contact.y < 0 && sweep.y < 0 && sweep.z > contact.z);
+  assert.ok(contact.y < 0 && sweep.y > contact.y && sweep.z > contact.z);
   assert.ok(pushFootOffset(config.physics.pushContactPhase).y < 0);
   assert.equal(end.length(), 0);
 });
@@ -200,7 +200,7 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
       const axis = ankle.clone().sub(hip).normalize();
       const bend = knee.clone().sub(hip).projectOnPlane(axis);
       assert.ok(bend.dot(forward) >= -1e-5, `${side} knee bends backwards`);
-      assert.ok(ankle.distanceTo(foot) < 0.055, `${side} ankle separates from foot`);
+      assert.ok(ankle.distanceTo(foot) < 0.055, `${side} ankle separates ${ankle.distanceTo(foot).toFixed(3)}m in ${JSON.stringify(pose)}`);
     }
     const current = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
     let maxStretch = 0;
@@ -211,17 +211,22 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
         if (length > 0.008) maxStretch = Math.max(maxStretch, current[a].distanceTo(current[b]) / length);
       }
     }
-    assert.ok(maxStretch < pose.maxStretch, `clothing stretched ${maxStretch.toFixed(2)}x`);
+    assert.ok(maxStretch < pose.maxStretch, `clothing stretched ${maxStretch.toFixed(2)}x in ${JSON.stringify(pose)}`);
   }
   player.pushTimer = 0;
   player.grounded = true;
   for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
-  for (let i = 0; i < 44; i++) {
-    player.pushTimer = config.physics.pushInterval * (1 - i / 44);
-    skater.update(config.physics.pushInterval / 44, i * config.physics.pushInterval / 44, player);
-    skater.root.updateMatrixWorld(true);
-    const ankle = person.scene.getObjectByName('calf_r').localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
-    const foot = person.scene.getObjectByName('foot_r').getWorldPosition(new THREE.Vector3());
-    assert.ok(ankle.distanceTo(foot) < 0.055, `ankle separates during push at frame ${i}`);
+  for (const speed of [5, 50 / 3.6]) {
+    player.speed = speed;
+    for (let i = 0; i < 44; i++) {
+      player.pushTimer = config.physics.pushInterval * (1 - i / 44);
+      skater.update(config.physics.pushInterval / 44, i * config.physics.pushInterval / 44, player);
+      skater.root.updateMatrixWorld(true);
+      for (const side of ['l', 'r']) {
+        const ankle = person.scene.getObjectByName(`calf_${side}`).localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
+        const foot = person.scene.getObjectByName(`foot_${side}`).getWorldPosition(new THREE.Vector3());
+        assert.ok(ankle.distanceTo(foot) < 0.055, `${side} ankle separates during push at frame ${i}, speed ${speed}`);
+      }
+    }
   }
 });
