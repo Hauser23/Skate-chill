@@ -50,7 +50,7 @@ test('ocean horizon follows the player and animates while nearby chunks stay in 
   assert.equal(horizon.material.uniforms.time.value, 30);
   assert.equal(horizon.material.uniforms.footage.value, ocean);
   assert.deepEqual(surface.position.toArray(), [20, -10, -10]);
-  assert.equal(surface.material.uniforms.time.value, 10.5);
+  assert.ok(Math.abs(surface.material.uniforms.time.value - 5.4) < 1e-9);
   assert.ok(surface.geometry.getAttribute('position').count > 1000);
   assert.ok(!chunks.some((chunk) => chunk.children.includes(surface)));
   assert.equal(scene.getObjectByName('distant-hills'), undefined);
@@ -91,15 +91,15 @@ test('scenic right hills preserve the ground surface and join across chunks', ()
   for (const chunk of chunks) {
     const bank = chunk.getObjectByName('terrain-right').geometry.getAttribute('position');
     const scenic = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
-    const row = 10 * 21;
-    assert.ok(scenic.getY(row + 20) > bank.getY(row + 20));
-    assert.ok(scenic.getY(row + 20) - scenic.getY(row) < 5);
+    const row = 10 * 11;
+    assert.ok(scenic.getY(row + 10) > bank.getY(row + 10));
+    assert.ok(scenic.getY(row + 10) - scenic.getY(row) < 5);
     const next = chunks.find((other) => other.userData.index === chunk.userData.index + 1);
     if (!next) continue;
     const hill = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
     const nextHill = next.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
-    for (let col = 0; col <= 20; col++) {
-      const last = CHUNK_LENGTH * 21 + col;
+    for (let col = 0; col <= 10; col++) {
+      const last = CHUNK_LENGTH / 2 * 11 + col;
       assert.ok(Math.abs(hill.getX(col) - nextHill.getX(last)) < 0.001);
       assert.ok(Math.abs(hill.getY(col) - nextHill.getY(last)) < 0.001);
       assert.ok(Math.abs(hill.getZ(col) - nextHill.getZ(last)) < 0.001);
@@ -107,7 +107,7 @@ test('scenic right hills preserve the ground surface and join across chunks', ()
   }
 });
 
-test('smooth hills join across chunk boundaries and recycle far ahead without changing collision', () => {
+test('faceted hills join across chunk boundaries and recycle far ahead without changing collision', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {
     sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
@@ -130,8 +130,8 @@ test('smooth hills join across chunk boundaries and recycle far ahead without ch
       for (const attribute of ['position', 'normal']) {
         const current = currentGeometry.getAttribute(attribute);
         const adjacent = nextGeometry.getAttribute(attribute);
-        for (let col = 0; col <= 20; col++) {
-          const last = CHUNK_LENGTH * 21 + col;
+        for (let col = 0; col <= 10; col++) {
+          const last = CHUNK_LENGTH / 2 * 11 + col;
           for (let axis = 0; axis < 3; axis++) {
             assert.ok(Math.abs(current.getComponent(col, axis) - adjacent.getComponent(last, axis)) < 0.001);
           }
@@ -143,6 +143,31 @@ test('smooth hills join across chunk boundaries and recycle far ahead without ch
   const restored = world.sampleGround(roadCenter(z) - 25, z);
   assert.ok(Math.abs(restored.height - collision.height) < 0.0001);
   assert.ok(restored.normal.distanceTo(collision.normal) < 0.0001);
+});
+
+test('visual hills form pointed ridges while roadside palms stay on the terrain', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  world.update(0, 0, 0, 0);
+  const chunk = scene.children.find((child) => child.name === 'road-chunk' && child.userData.index === -1);
+  const visual = chunk.getObjectByName('terrain-left');
+  const collision = chunk.getObjectByName('collision-left');
+  const visualPosition = visual.geometry.getAttribute('position');
+  const collisionPosition = collision.geometry.getAttribute('position');
+  const crest = 8;
+  const valley = 24 * 11 + 8;
+  assert.ok(visual.material.flatShading);
+  assert.ok(visualPosition.getY(crest) - collisionPosition.getY(crest) > 4);
+  assert.ok(Math.abs(visualPosition.getY(valley) - collisionPosition.getY(valley)) < 0.2);
+  scene.updateMatrixWorld(true);
+  const raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  for (const palm of chunk.children.filter((child) => child.name === 'roadside-palm')) {
+    raycaster.ray.origin.set(palm.position.x, palm.position.y + 10, palm.position.z);
+    const hit = raycaster.intersectObject(visual)[0];
+    assert.ok(hit && Math.abs(hit.point.y - palm.position.y) < 0.01);
+  }
 });
 
 test('chunks reuse textured terrain and palms over long journeys without grass meshes', () => {

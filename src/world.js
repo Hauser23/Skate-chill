@@ -242,23 +242,29 @@ function hillHeight(distance, z, side) {
   return roadHeight(z) - 0.025 + foothill * relief + ridge * (8.5 + rock);
 }
 
+function scenicHillHeight(distance, z) {
+  const phase = z / 95;
+  const peak = 1 - 2 * Math.abs(phase - Math.round(phase));
+  return hillHeight(distance, z, -1) + 6 * peak * smoothstep((distance - 14) / 15);
+}
+
 function palmGroundHeight(distance, z) {
-  const column = (distance - 9) / 1.4;
-  const d0 = 9 + Math.floor(column) * 1.4;
-  const z0 = Math.ceil(z);
-  const x = column - Math.floor(column), t = z0 - z;
-  const a = hillHeight(d0, z0, -1), b = hillHeight(d0 + 1.4, z0, -1);
-  const c = hillHeight(d0, z0 - 1, -1), d = hillHeight(d0 + 1.4, z0 - 1, -1);
+  const column = (distance - 9) / 2.8;
+  const d0 = 9 + Math.floor(column) * 2.8;
+  const z0 = Math.ceil(z / 2) * 2;
+  const x = column - Math.floor(column), t = (z0 - z) / 2;
+  const a = scenicHillHeight(d0, z0), b = scenicHillHeight(d0 + 2.8, z0);
+  const c = scenicHillHeight(d0, z0 - 2), d = scenicHillHeight(d0 + 2.8, z0 - 2);
   return x + t <= 1 ? a + x * (b - a) + t * (c - a) : b * (1 - t) + c * (1 - x) + d * (x + t - 1);
 }
 
 function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false, detailed = false) {
   const vertices = [], uvs = [], indices = [], colors = [], reliefs = [], normals = [];
-  const rows = detailed ? CHUNK_LENGTH : CHUNK_LENGTH / 2;
-  const columns = detailed ? 20 : 10;
+  const rows = CHUNK_LENGTH / 2;
+  const columns = 10;
   const heightAt = (distance, z) => decorative
-    ? roadHeight(z) + (hillHeight(distance, z, -1) - roadHeight(z)) * 0.18
-    : hillHeight(distance, z, side);
+    ? roadHeight(z) + (scenicHillHeight(distance, z) - roadHeight(z)) * 0.18
+    : detailed && side < 0 ? scenicHillHeight(distance, z) : hillHeight(distance, z, side);
   for (let i = 0; i <= rows; i++) {
     const z = zStart + (zEnd - zStart) * i / rows;
     for (let j = 0; j <= columns; j++) {
@@ -451,7 +457,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   const dirt = new THREE.MeshStandardMaterial({ color: '#c4ae8e', map: ground, roughness: 1 });
   const hillMaterial = dirt.clone();
   hillMaterial.vertexColors = true;
-  hillMaterial.flatShading = false;
+  hillMaterial.flatShading = true;
   hillMaterial.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float relief;')
@@ -574,7 +580,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       horizon.position.set(x, y, z);
       horizon.material.uniforms.time.value = time;
       oceanSurface.position.set(x, y - 12, z);
-      oceanSurface.material.uniforms.time.value = time * 0.35;
+      oceanSurface.material.uniforms.time.value = time * 0.18;
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
           const distance = Math.abs(z - palm.position.z);
