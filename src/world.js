@@ -312,21 +312,38 @@ function terrain(scene, side, zStart, zEnd, material, mesh) {
 }
 
 function makeGrassResources(wind) {
+  const positions = [], colors = [], indices = [];
+  const baseColor = new THREE.Color('#8a8051');
+  const midColor = new THREE.Color('#bbc492');
+  const tipColor = new THREE.Color('#e0d7a4');
+  for (let blade = 0; blade < 6; blade++) {
+    const angle = blade * Math.PI * 2 / 6;
+    const rightX = Math.cos(angle), rightZ = Math.sin(angle);
+    const leanX = Math.sin(angle) * 0.045, leanZ = -Math.cos(angle) * 0.045;
+    const height = 0.32 + (blade % 3) * 0.055;
+    const n = positions.length / 3;
+    positions.push(
+      -rightX * 0.025, 0, -rightZ * 0.025, rightX * 0.025, 0, rightZ * 0.025,
+      leanX - rightX * 0.018, height * 0.55, leanZ - rightZ * 0.018,
+      leanX + rightX * 0.018, height * 0.55, leanZ + rightZ * 0.018,
+      leanX * 2.2, height, leanZ * 2.2,
+    );
+    for (const color of [baseColor, baseColor, midColor, midColor, tipColor]) colors.push(color.r, color.g, color.b);
+    indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2, n + 2, n + 3, n + 4);
+  }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
-    -0.05, 0, 0, 0.05, 0, 0, 0.03, 0.3, 0,
-    0, 0, -0.05, 0, 0, 0.05, 0, 0.28, 0.02,
-    -0.07, 0, -0.03, 0.03, 0, 0.05, -0.02, 0.24, 0.02,
-  ], 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const grassMaterial = new THREE.MeshStandardMaterial({ color: '#a2a174', roughness: 1, side: THREE.DoubleSide });
+  const grassMaterial = new THREE.MeshStandardMaterial({ color: '#ece6c6', vertexColors: true, roughness: 1, side: THREE.DoubleSide });
   addGrassWind(grassMaterial, wind);
   return { geometry, material: grassMaterial };
 }
 
 function addGrass(scene, index, resources, grass) {
   if (!grass) {
-    grass = new THREE.InstancedMesh(resources.geometry, resources.material, 720);
+    grass = new THREE.InstancedMesh(resources.geometry, resources.material, config.wind.grassPerChunk);
     scene.add(grass);
   }
   const dummy = new THREE.Object3D();
@@ -334,9 +351,9 @@ function addGrass(scene, index, resources, grass) {
   const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
   let centerZ = 0, centerDistance = 0, side = 0;
   for (let i = 0; i < grass.count; i++) {
-    if (i % 30 === 0) {
+    if (i % 45 === 0) {
       centerZ = index * CHUNK_LENGTH + rand() * CHUNK_LENGTH;
-      side = rand() < 0.7 ? -1 : 1;
+      side = rand() < 0.85 ? -1 : 1;
       centerDistance = 11 + rand() * (side < 0 ? 23 : 14);
     }
     const z = THREE.MathUtils.clamp(centerZ + (rand() - 0.5) * 9, index * CHUNK_LENGTH, (index + 1) * CHUNK_LENGTH);
@@ -347,12 +364,13 @@ function addGrass(scene, index, resources, grass) {
     dummy.scale.setScalar(0.7 + rand() * 1.2);
     dummy.updateMatrix();
     grass.setMatrixAt(i, dummy.matrix);
-    const color = new THREE.Color().setHSL(0.12 + rand() * 0.06, 0.22, 0.38 + rand() * 0.2);
+    const color = new THREE.Color().setHSL(0.12 + rand() * 0.08, 0.18 + rand() * 0.12, 0.53 + rand() * 0.22);
     grass.setColorAt(i, color);
   }
   grass.instanceMatrix.needsUpdate = true;
   grass.instanceColor.needsUpdate = true;
   grass.computeBoundingSphere();
+  grass.boundingSphere.radius += config.wind.grassBend * 2;
   return grass;
 }
 

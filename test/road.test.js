@@ -113,6 +113,14 @@ test('chunks reuse terrain, grass and road buffers over long journeys', () => {
   }
   const centerChunk = chunks.find((chunk) => chunk.userData.index === 0);
   const patch = centerChunk.children.find((child) => child.isInstancedMesh);
+  assert.ok(patch.count >= 1500);
+  let left = 0;
+  for (let i = 0; i < patch.count; i++) {
+    patch.getMatrixAt(i, matrix);
+    position.setFromMatrixPosition(matrix);
+    if (position.x < roadCenter(position.z) - 9) left++;
+  }
+  assert.ok(left / patch.count > 0.75);
   for (let i = 0; i < patch.count; i += 29) {
     patch.getMatrixAt(i, matrix);
     position.setFromMatrixPosition(matrix);
