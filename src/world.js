@@ -596,7 +596,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       horizon.position.set(x, y, z);
       horizon.material.uniforms.time.value = time;
       oceanSurface.position.set(camera ? camera.position.x : x, y - 12, camera ? camera.position.z : z);
-      oceanSurface.material.uniforms.time.value = time * 0.045;
+      oceanSurface.material.uniforms.time.value = time * 0.1;
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
           const distance = Math.abs(z - palm.position.z);

@@ -50,7 +50,7 @@ test('ocean horizon follows the player and animates while nearby chunks stay in 
   assert.equal(horizon.material.uniforms.time.value, 30);
   assert.equal(horizon.material.uniforms.footage.value, ocean);
   assert.deepEqual(surface.position.toArray(), [20, -10, -10]);
-  assert.ok(Math.abs(surface.material.uniforms.time.value - 1.35) < 1e-9);
+  assert.ok(Math.abs(surface.material.uniforms.time.value - 3) < 1e-9);
   assert.ok(surface.geometry.getAttribute('position').count > 1000);
   assert.ok(!chunks.some((chunk) => chunk.children.includes(surface)));
   assert.equal(scene.getObjectByName('distant-hills'), undefined);
@@ -76,7 +76,9 @@ test('ocean waves follow the camera rather than speeding up with player movement
   assert.equal(surface.position.z, camera.position.z);
   assert.equal(surface.material.uniforms.time.value, firstTime);
   world.update(95, 0, -302, 11, camera);
-  assert.ok(Math.abs(surface.material.uniforms.time.value - firstTime - 0.045) < 1e-9);
+  assert.ok(Math.abs(surface.material.uniforms.time.value - firstTime - 0.1) < 1e-9);
+  world.update(95, 0, -302, 15, camera);
+  assert.ok(Math.abs(surface.material.uniforms.time.value - firstTime - 0.5) < 1e-9);
   assert.match(surface.material.vertexShader, /vOcean = position\.xz/);
   assert.match(surface.material.fragmentShader, /vec2 p = vOcean/);
 });
