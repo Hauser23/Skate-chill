@@ -110,13 +110,14 @@ function makeLensFlare() {
       void main() {
         vec2 p = vec2(vScreen.x * aspect, vScreen.y);
         vec2 s = vec2(sun.x * aspect, sun.y);
-        float halo = glow(p, s, 0.19) * 0.12;
-        float streak = exp(-abs(p.y - s.y) * 110.0 - abs(p.x - s.x) * 5.0) * 0.14;
-        float ghost1 = glow(p, s * 0.58, 0.06) * 0.13;
-        float ghost2 = glow(p, s * -0.32, 0.09) * 0.09;
-        float ghost3 = glow(p, s * -0.8, 0.05) * 0.1;
+        float halo = glow(p, s, 0.27) * 0.28;
+        float streak = exp(-abs(p.y - s.y) * 90.0 - abs(p.x - s.x) * 3.0) * 0.38;
+        float ghost1 = glow(p, s * 0.58, 0.09) * 0.28;
+        float ghost2 = glow(p, s * -0.32, 0.13) * 0.20;
+        float ghost3 = glow(p, s * -0.8, 0.07) * 0.24;
+        float ring = exp(-abs(length(p - s * -0.15) - 0.18) * 55.0) * 0.08;
         vec3 color = vec3(1.0, 0.55, 0.24) * (halo + streak + ghost1)
-          + vec3(0.55, 0.72, 1.0) * ghost2 + vec3(1.0, 0.72, 0.38) * ghost3;
+          + vec3(0.55, 0.72, 1.0) * (ghost2 + ring) + vec3(1.0, 0.72, 0.38) * ghost3;
         gl_FragColor = vec4(color, visibility);
       }`,
   }));
