@@ -172,6 +172,14 @@ function makeHorizon(ocean) {
         vec3 cloudColor = mix(vec3(0.028, 0.022, 0.035), vec3(0.16, 0.055, 0.028), cloudLight);
         cloudColor += vec3(0.38, 0.095, 0.018) * (cloudRim * 0.65 + cloudLight * 0.35) * (0.25 + 0.75 * sunGlow);
         sky = mix(sky, cloudColor, coverage * 0.9);
+        vec2 layerUv = vec2(angle * 7.0 - time * drift * 0.45, d.y * 13.0 + 1.8);
+        float layer = clouds(layerUv);
+        float layerMask = smoothstep(0.12, 0.21, d.y) * smoothstep(0.43, 0.61, layer);
+        float layerLight = clamp((clouds(layerUv + vec2(0.0, 0.13)) - layer) * 5.0, 0.0, 1.0);
+        float layerRim = smoothstep(0.42, 0.49, layer) * (1.0 - smoothstep(0.54, 0.62, layer));
+        vec3 layerColor = mix(vec3(0.035, 0.024, 0.037), vec3(0.22, 0.065, 0.025), layerLight);
+        layerColor += vec3(0.42, 0.11, 0.018) * layerRim * (0.35 + 0.65 * sunGlow);
+        sky = mix(sky, layerColor, layerMask * 0.82);
         sky = mix(sky, vec3(3.0, 1.3, 0.3), 1.0 - smoothstep(0.028, 0.034, sunAngle));
         gl_FragColor = vec4(sky, 1.0);
       }`,
@@ -209,21 +217,34 @@ function makeOcean() {
       uniform vec3 sunOffset;
       varying vec3 vWorld;
       varying vec2 vOcean;
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+      }
       void main() {
         vec2 p = vOcean;
+        float swell = noise(p * vec2(0.025, 0.045) + vec2(time * 0.05, -time * 0.08));
+        vec2 warp = vec2(swell - 0.5, noise(p * vec2(0.045, 0.08) + time * 0.06) - 0.5);
         float a = p.x * 0.045 + p.y * 0.055 + time * 0.5;
         float b = p.x * -0.07 + p.y * 0.085 - time * 0.4;
-        float c = p.x * 0.16 + p.y * 0.22 + time * 0.85;
-        float d = p.x * -0.23 + p.y * 0.31 - time * 0.7;
+        float c = p.x * 0.16 + p.y * 0.22 + time * 0.85 + warp.x * 3.0;
+        float d = p.x * -0.23 + p.y * 0.31 - time * 0.7 + warp.y * 3.0;
         vec2 slope = vec2(0.036, 0.044) * cos(a)
           + vec2(-0.0315, 0.0383) * cos(b)
           + vec2(0.055, 0.075) * cos(c)
-          + vec2(-0.046, 0.062) * cos(d);
+          + vec2(-0.046, 0.062) * cos(d)
+          + vec2(0.04, 0.065) * (noise(p * vec2(0.19, 0.32) + warp * 2.0 + time * 0.1) - 0.5);
         vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
         vec3 viewDir = normalize(cameraPosition - vWorld);
         vec3 sunDir = normalize(sunOffset);
         float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
-        float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
+        float waves = clamp(0.38 + 0.20 * sin(c) + 0.12 * sin(d) + 0.18 * swell
+          + 0.12 * noise(p * vec2(0.12, 0.28) + warp * 1.5 + time * 0.08), 0.0, 1.0);
         vec3 color = mix(vec3(0.045, 0.06, 0.07), vec3(0.19, 0.16, 0.13), waves);
         vec2 cameraDelta = vWorld.xz - cameraPosition.xz;
         float distanceFromSunLine = abs(cameraDelta.x * sunDirection.y - cameraDelta.y * sunDirection.x);
@@ -231,9 +252,9 @@ function makeOcean() {
           step(0.0, dot(cameraDelta, sunDirection));
         float shimmer = pow(clamp(waves, 0.0, 1.0), 3.0);
         color += vec3(1.0, 0.5, 0.14) * reflectionPath * (specular * 1.2 + shimmer * 0.6 + 0.10);
-        float ripples = sin(p.y * 0.7 + sin(p.x * 0.18 + p.y * 0.11) * 1.6 + time * 1.2);
-        float breaks = sin(p.x * 0.3 - p.y * 0.13 + time * 0.5);
-        float glints = smoothstep(0.65, 0.94, ripples) * smoothstep(-0.25, 0.55, breaks);
+        float ripples = sin(p.y * 0.7 + sin(p.x * 0.18 + p.y * 0.11) * 1.6 + time * 1.2 + warp.x * 4.0);
+        float breaks = noise(p * vec2(0.30, 0.18) + warp * 2.0 + vec2(time * 0.12, -time * 0.08));
+        float glints = smoothstep(0.65, 0.94, ripples) * smoothstep(0.36, 0.66, breaks);
         color += vec3(2.5, 1.25, 0.42) * glints * reflectionPath;
         float distanceFade = smoothstep(150.0, 1000.0, length(cameraDelta));
         color = mix(color, vec3(0.27, 0.17, 0.12), distanceFade * 0.4);

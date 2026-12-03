@@ -197,6 +197,24 @@ export function createSkater(person, board, wind) {
     leftFoot: bone('foot_l'), rightFoot: bone('foot_r'),
   };
   addShoulderHair(model, joints.head, wind);
+  const shadedMaterials = new Set();
+  model.traverse((object) => {
+    if (!object.isMesh) return;
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      if (shadedMaterials.has(material) || !material.isMeshStandardMaterial) continue;
+      shadedMaterials.add(material);
+      const previous = material.onBeforeCompile;
+      const cacheKey = material.customProgramCacheKey();
+      material.onBeforeCompile = (shader, renderer) => {
+        previous.call(material, shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);
+          outgoingLight *= 0.34 + 0.42 * rim;
+          #include <opaque_fragment>`);
+      };
+      material.customProgramCacheKey = () => `${cacheKey}-sun-silhouette`;
+    }
+  });
   const bindPose = Object.values(joints).map((joint) => ({
     joint, position: joint.position.clone(), quaternion: joint.quaternion.clone(),
   }));

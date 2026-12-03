@@ -30,6 +30,25 @@ function makePerson() {
   return { scene, bones, animations: [] };
 }
 
+test('backlighting preserves the animated shirt shader even when its material is shared', () => {
+  const person = makePerson();
+  const material = new THREE.MeshStandardMaterial();
+  material.name = 'Sam | original top';
+  person.scene.add(new THREE.Mesh(new THREE.BufferGeometry(), material));
+  person.scene.add(new THREE.Mesh(new THREE.BufferGeometry(), material));
+  createSkater(person, { scene: new THREE.Group() }, createWind());
+  const shader = {
+    uniforms: {},
+    vertexShader: 'void main() {\n#include <common>\n#include <begin_vertex>\n#include <beginnormal_vertex>\n#include <skinning_vertex>\n}',
+    fragmentShader: 'void main() {\n#include <color_fragment>\n#include <opaque_fragment>\n}',
+  };
+  material.onBeforeCompile(shader, {});
+  assert.ok(shader.uniforms.shirtBend);
+  assert.match(shader.vertexShader, /float looseFit/);
+  assert.equal(shader.fragmentShader.match(/float rim/g)?.length, 1);
+  assert.match(material.customProgramCacheKey(), /character-wind-top-v1.*sun-silhouette/);
+});
+
 test('skater stands sideways and crouches without changing the board orientation', () => {
   const person = makePerson();
   const board = { scene: new THREE.Group() };
