@@ -190,9 +190,9 @@ async function startGame() {
     skater.root.rotateY(player.heading);
     const time = now / 1000;
     wind.time.value = time;
-    world.update(player.x, player.y, player.z, time);
     skater.update(elapsed, time, player, input);
     updateCamera(elapsed);
+    world.update(player.x, player.y, player.z, time, camera);
     world.updateLensFlare(camera);
     const kmh = Math.round(player.speed * 3.6);
     speedLabel.textContent = String(kmh).padStart(2, '0');

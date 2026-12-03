@@ -50,12 +50,35 @@ test('ocean horizon follows the player and animates while nearby chunks stay in 
   assert.equal(horizon.material.uniforms.time.value, 30);
   assert.equal(horizon.material.uniforms.footage.value, ocean);
   assert.deepEqual(surface.position.toArray(), [20, -10, -10]);
-  assert.ok(Math.abs(surface.material.uniforms.time.value - 5.4) < 1e-9);
+  assert.ok(Math.abs(surface.material.uniforms.time.value - 1.35) < 1e-9);
   assert.ok(surface.geometry.getAttribute('position').count > 1000);
   assert.ok(!chunks.some((chunk) => chunk.children.includes(surface)));
   assert.equal(scene.getObjectByName('distant-hills'), undefined);
   assert.equal(scene.getObjectByName('coastal-water'), undefined);
   assert.ok(chunks.every((chunk) => chunk.position.length() === 0));
+});
+
+test('ocean waves follow the camera rather than speeding up with player movement', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const surface = scene.getObjectByName('ocean-surface');
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(5, 3, 10);
+  world.update(0, 0, 8, 10, camera);
+  const firstTime = surface.material.uniforms.time.value;
+  assert.equal(surface.position.x, camera.position.x);
+  assert.equal(surface.position.z, camera.position.z);
+  camera.position.set(100, 3, -300);
+  world.update(95, 0, -302, 10, camera);
+  assert.equal(surface.position.x, camera.position.x);
+  assert.equal(surface.position.z, camera.position.z);
+  assert.equal(surface.material.uniforms.time.value, firstTime);
+  world.update(95, 0, -302, 11, camera);
+  assert.ok(Math.abs(surface.material.uniforms.time.value - firstTime - 0.045) < 1e-9);
+  assert.match(surface.material.vertexShader, /vOcean = position\.xz/);
+  assert.match(surface.material.fragmentShader, /vec2 p = vOcean/);
 });
 
 test('road chunks remain rideable across boundaries and are recycled', () => {

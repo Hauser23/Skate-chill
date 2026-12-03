@@ -185,10 +185,12 @@ function makeOcean() {
     side: THREE.DoubleSide,
     vertexShader: `uniform float time;
       varying vec3 vWorld;
+      varying vec2 vOcean;
       void main() {
+        vOcean = position.xz;
         vec4 world = modelMatrix * vec4(position, 1.0);
-        world.y += sin(world.x * 0.045 + world.z * 0.055 + time * 0.5) * 0.8;
-        world.y += sin(world.x * -0.07 + world.z * 0.085 - time * 0.4) * 0.45;
+        world.y += sin(vOcean.x * 0.045 + vOcean.y * 0.055 + time * 0.5) * 0.8;
+        world.y += sin(vOcean.x * -0.07 + vOcean.y * 0.085 - time * 0.4) * 0.45;
         vWorld = world.xyz;
         gl_Position = projectionMatrix * viewMatrix * world;
         // The ocean is a distant backdrop and must not cover the roadside terrain.
@@ -196,8 +198,9 @@ function makeOcean() {
       }`,
     fragmentShader: `uniform float time;
       varying vec3 vWorld;
+      varying vec2 vOcean;
       void main() {
-        vec2 p = vWorld.xz;
+        vec2 p = vOcean;
         float a = p.x * 0.045 + p.y * 0.055 + time * 0.5;
         float b = p.x * -0.07 + p.y * 0.085 - time * 0.4;
         float c = p.x * 0.16 + p.y * 0.22 + time * 0.85;
@@ -212,12 +215,13 @@ function makeOcean() {
         float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
         float waves = 0.5 + 0.25 * sin(c) + 0.15 * sin(d) + 0.1 * sin(a + b);
         vec3 color = mix(vec3(0.025, 0.045, 0.055), vec3(0.13, 0.13, 0.12), waves);
-        float reflectionPath = exp(-abs(p.x - cameraPosition.x + (p.y - cameraPosition.z) * 0.07) * 0.018);
+        vec2 cameraDelta = vWorld.xz - cameraPosition.xz;
+        float reflectionPath = exp(-abs(cameraDelta.x + cameraDelta.y * 0.07) * 0.018);
         float shimmer = pow(clamp(waves, 0.0, 1.0), 3.0);
         color += vec3(1.0, 0.43, 0.08) * reflectionPath * (specular * 1.2 + shimmer * 0.35);
-        float distanceFade = smoothstep(150.0, 1000.0, length(cameraPosition.xz - p));
+        float distanceFade = smoothstep(150.0, 1000.0, length(cameraDelta));
         color = mix(color, vec3(0.27, 0.17, 0.12), distanceFade * 0.4);
-        float horizonFade = 1.0 - smoothstep(220.0, 780.0, length(cameraPosition.xz - p));
+        float horizonFade = 1.0 - smoothstep(220.0, 780.0, length(cameraDelta));
         gl_FragColor = vec4(color, horizonFade);
       }`,
   }));
@@ -575,12 +579,12 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       if (hit) return { height: hit.point.y, normal: hit.face.normal };
       return { height: roadHeight(z) - 0.025, normal: { x: 0, y: 1, z: 0 } };
     },
-    update(x, y, z, time) {
+    update(x, y, z, time, camera) {
       syncChunks(z);
       horizon.position.set(x, y, z);
       horizon.material.uniforms.time.value = time;
-      oceanSurface.position.set(x, y - 12, z);
-      oceanSurface.material.uniforms.time.value = time * 0.18;
+      oceanSurface.position.set(camera ? camera.position.x : x, y - 12, camera ? camera.position.z : z);
+      oceanSurface.material.uniforms.time.value = time * 0.045;
       for (const chunk of chunks.values()) {
         for (const palm of chunk.palms) {
           const distance = Math.abs(z - palm.position.z);
