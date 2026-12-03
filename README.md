@@ -18,7 +18,7 @@ Para generar una versión estática con rutas relativas, ejecuta `npm run build`
 Los recursos están incluidos localmente; no requieren CDN ni descargas al jugar. La escena usa WebGL y sombras dinámicas.
 
 El skater adopta una postura lateral y reacciona al impulso, los giros y los saltos. El pasto, la ropa y el cabello responden a un viento visual compartido; no modifica la física de la tabla.
-La pose se anima por separado de la física: los pies siguen los trucks mediante IK, salvo el pie que empuja. La flexión, la inclinación y la recuperación se ajustan en `config.character` dentro de `src/config.js`. Los cerros lejanos y las nubes móviles añaden capas de profundidad; postes y pasto permanecen junto a la carretera.
+La pose se anima por separado de la física: los pies siguen los trucks mediante IK, salvo el pie que empuja, y las rodillas se flexionan hacia delante. La flexión, la inclinación y la recuperación se ajustan en `config.character` dentro de `src/config.js`. Los cerros lejanos y las nubes móviles añaden capas de profundidad; postes y pasto permanecen junto a la carretera.
 
 La carretera se genera en tramos continuos mientras avanzas. Mantén W para repetir los impulsos con el pie; la aceleración ocurre cuando el pie toca el suelo.
 Para hacer un manual, suelta W y mantén Shift con suficiente velocidad; la tabla levanta la parte delantera sobre las ruedas traseras. Suelta Shift, frena o deja de avanzar para volver a apoyar las cuatro ruedas.

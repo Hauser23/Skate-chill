@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createSkater, pushFootOffset } from '../src/skater.js';
 import { createWind } from '../src/wind.js';
 import { config } from '../src/config.js';
@@ -162,4 +164,64 @@ test('push foot reaches the ground, sweeps backwards, then returns to the board'
   assert.ok(contact.y < 0 && sweep.y < 0 && sweep.z > contact.z);
   assert.ok(pushFootOffset(config.physics.pushContactPhase).y < 0);
   assert.equal(end.length(), 0);
+});
+
+test('real skinned model keeps knees forward and avoids extreme clothing stretch', async () => {
+  const loader = new GLTFLoader();
+  loader.register(() => ({ name: 'test-textures', loadTexture: () => Promise.resolve(new THREE.Texture()) }));
+  const data = await readFile(new URL('../public/assets/person.glb', import.meta.url));
+  const person = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
+  const skater = createSkater(person, { scene: new THREE.Group() }, createWind());
+  const pants = person.scene.getObjectByName('male_casualsuit02_2');
+  const count = pants.geometry.attributes.position.count;
+  const indices = pants.geometry.index;
+  skater.root.updateMatrixWorld(true);
+  pants.skeleton.update();
+  const rest = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
+  const player = { charge: 0, charging: false, speed: 5, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
+  for (const pose of [
+    { charging: false, charge: 0, pushTimer: 0, manual: 0, turn: 0, landing: 0, grounded: true, maxStretch: 3.2 },
+    { charging: true, charge: config.physics.maxChargeTime, maxStretch: 4 },
+    { charging: false, charge: 0, pushTimer: config.physics.pushInterval * 0.3, maxStretch: 4 },
+    { pushTimer: 0, manual: 1, maxStretch: 4 },
+    { manual: 0, turn: 1, landing: 1, maxStretch: 4 },
+    { turn: 0, landing: 0, grounded: false, verticalSpeed: 3, maxStretch: 4 },
+  ]) {
+    Object.assign(player, pose);
+    for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
+    skater.root.updateMatrixWorld(true);
+    pants.skeleton.update();
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()));
+    for (const side of ['l', 'r']) {
+      const hip = person.scene.getObjectByName(`thigh_${side}`).getWorldPosition(new THREE.Vector3());
+      const knee = person.scene.getObjectByName(`calf_${side}`).getWorldPosition(new THREE.Vector3());
+      const ankle = person.scene.getObjectByName(`calf_${side}`).localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
+      const foot = person.scene.getObjectByName(`foot_${side}`).getWorldPosition(new THREE.Vector3());
+      const axis = ankle.clone().sub(hip).normalize();
+      const bend = knee.clone().sub(hip).projectOnPlane(axis);
+      assert.ok(bend.dot(forward) >= -1e-5, `${side} knee bends backwards`);
+      assert.ok(ankle.distanceTo(foot) < 0.055, `${side} ankle separates from foot`);
+    }
+    const current = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
+    let maxStretch = 0;
+    for (let i = 0; i < indices.count; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = indices.getX(i + j), b = indices.getX(i + (j + 1) % 3);
+        const length = rest[a].distanceTo(rest[b]);
+        if (length > 0.008) maxStretch = Math.max(maxStretch, current[a].distanceTo(current[b]) / length);
+      }
+    }
+    assert.ok(maxStretch < pose.maxStretch, `clothing stretched ${maxStretch.toFixed(2)}x`);
+  }
+  player.pushTimer = 0;
+  player.grounded = true;
+  for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
+  for (let i = 0; i < 44; i++) {
+    player.pushTimer = config.physics.pushInterval * (1 - i / 44);
+    skater.update(config.physics.pushInterval / 44, i * config.physics.pushInterval / 44, player);
+    skater.root.updateMatrixWorld(true);
+    const ankle = person.scene.getObjectByName('calf_r').localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
+    const foot = person.scene.getObjectByName('foot_r').getWorldPosition(new THREE.Vector3());
+    assert.ok(ankle.distanceTo(foot) < 0.055, `ankle separates during push at frame ${i}`);
+  }
 });

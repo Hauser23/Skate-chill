@@ -86,6 +86,8 @@ export function createSkater(person, board, wind) {
   const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
   const from = new THREE.Vector3(), to = new THREE.Vector3();
   const footTarget = new THREE.Vector3(), footPosition = new THREE.Vector3(), ankleOffset = new THREE.Vector3();
+  const hip = new THREE.Vector3(), knee = new THREE.Vector3(), axis = new THREE.Vector3();
+  const pole = new THREE.Vector3(), kneeTarget = new THREE.Vector3(), ankleTarget = new THREE.Vector3();
   const pushOffset = new THREE.Vector3();
   const parentRotation = new THREE.Quaternion(), rotation = new THREE.Quaternion();
   const modelRotation = new THREE.Quaternion(), partialRotation = new THREE.Quaternion();
@@ -95,20 +97,38 @@ export function createSkater(person, board, wind) {
     foot, deckRotation.clone().multiply(foot.getWorldQuaternion(new THREE.Quaternion())),
   ]));
   const ankle = (calf, result) => calf.localToWorld(result.set(0, c.calfLength, 0));
+  const aimJoint = (joint, current, desired) => {
+    joint.getWorldPosition(origin);
+    from.subVectors(current, origin).normalize();
+    to.subVectors(desired, origin).normalize();
+    rotation.setFromUnitVectors(from, to);
+    joint.parent.getWorldQuaternion(parentRotation);
+    rotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+    joint.quaternion.premultiply(rotation);
+    model.updateWorldMatrix(true, true);
+  };
   const aimLegAt = (thigh, calf, desired) => {
-    for (let i = 0; i < c.ikIterations; i++) {
-      for (const joint of [calf, thigh]) {
-        joint.getWorldPosition(origin);
-        ankle(calf, end);
-        from.subVectors(end, origin).normalize();
-        to.subVectors(desired, origin).normalize();
-        rotation.setFromUnitVectors(from, to);
-        joint.parent.getWorldQuaternion(parentRotation);
-        rotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
-        joint.quaternion.premultiply(rotation);
-        model.updateWorldMatrix(true, true);
-      }
-    }
+    thigh.getWorldPosition(hip);
+    calf.getWorldPosition(knee);
+    ankle(calf, end);
+    const upperLength = hip.distanceTo(knee);
+    const lowerLength = knee.distanceTo(end);
+    axis.subVectors(desired, hip);
+    const targetDistance = axis.length();
+    const distance = THREE.MathUtils.clamp(targetDistance, Math.abs(upperLength - lowerLength) + 1e-5, upperLength + lowerLength - 1e-5);
+    if (targetDistance < 1e-8) axis.set(0, -1, 0).applyQuaternion(manualPivot.getWorldQuaternion(modelRotation));
+    else axis.multiplyScalar(1 / targetDistance);
+    ankleTarget.copy(hip).addScaledVector(axis, distance);
+    model.getWorldQuaternion(modelRotation);
+    pole.set(0, 0, 1).applyQuaternion(modelRotation).projectOnPlane(axis);
+    if (pole.lengthSq() < 1e-8) pole.set(1, 0, 0).applyQuaternion(modelRotation).projectOnPlane(axis);
+    pole.normalize();
+    const along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance) / (2 * distance);
+    const height = Math.sqrt(Math.max(0, upperLength * upperLength - along * along));
+    kneeTarget.copy(hip).addScaledVector(axis, along).addScaledVector(pole, height);
+    aimJoint(thigh, knee, kneeTarget);
+    ankle(calf, end);
+    aimJoint(calf, end, ankleTarget);
   };
   const placeFoot = (thigh, calf, foot, truck, offset) => {
     ankle(calf, ankleOffset);
@@ -121,9 +141,6 @@ export function createSkater(person, board, wind) {
       footTarget.add(pushOffset);
     }
     target.copy(footTarget).add(ankleOffset);
-    thigh.rotateX(c.kneeSeed);
-    calf.rotateX(c.calfSeed);
-    model.updateWorldMatrix(true, true);
     aimLegAt(thigh, calf, target);
     foot.position.copy(foot.parent.worldToLocal(footTarget));
     if (!offset) {
@@ -171,8 +188,8 @@ export function createSkater(person, board, wind) {
       crouch += (targetCrouch - crouch) * (1 - Math.exp(-response * dt));
       const targetLean = player.turn * c.turnLean * speed + balance;
       lean += (targetLean - lean) * (1 - Math.exp(-c.poseResponse * dt));
-      body.rotation.z = lean;
-      body.rotation.x = c.torsoPitch - charge * c.chargePitch - manual * c.manualPitch;
+      body.rotation.z = lean - charge * c.chargeForwardLean - push * c.pushForwardLean;
+      body.rotation.x = c.torsoPitch - manual * c.manualPitch;
       body.position.y = config.physics.boardHeight - crouch;
       joints.spine.rotateX(c.spinePitch - charge * c.spineCharge - manual * c.spineManual);
       joints.head.rotateY(c.headYaw);
