@@ -105,6 +105,40 @@ async function startGame() {
   });
   composer.addPass(planet);
   composer.addPass(new OutputPass());
+  const crt = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      strength: { value: config.camera.crtStrength },
+      resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+    },
+    vertexShader: `varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `uniform sampler2D tDiffuse;
+      uniform float strength;
+      uniform vec2 resolution;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        vec2 curved = p * (1.0 + strength * 0.025 * dot(p, p));
+        vec2 uv = curved * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+          return;
+        }
+        float fringe = strength * 0.8 / resolution.x;
+        vec3 color = vec3(texture2D(tDiffuse, uv + vec2(fringe, 0.0)).r,
+          texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(fringe, 0.0)).b);
+        float scanline = 0.5 + 0.5 * cos(uv.y * min(resolution.y * 0.5, 360.0) * 6.2831853);
+        color *= 1.0 - strength * 0.18 * scanline;
+        float vignette = clamp(1.0 - 0.24 * dot(curved, curved), 0.0, 1.0);
+        color *= mix(1.0, vignette, strength);
+        gl_FragColor = vec4(color, 1.0);
+      }`,
+  });
+  composer.addPass(crt);
   const cameraHeading = { value: 0 };
   const target = new THREE.Vector3();
   const cameraPosition = new THREE.Vector3();
@@ -147,6 +181,7 @@ async function startGame() {
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
     planet.uniforms.aspect.value = camera.aspect;
+    crt.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
   });
 
   function updateCamera(dt, instant = false) {

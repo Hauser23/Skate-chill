@@ -124,5 +124,6 @@ export const config = {
     jumpFollow: 0.35,
     fov: 46,
     planetCurvature: 0.42,
+    crtStrength: 0.7,
   },
 };

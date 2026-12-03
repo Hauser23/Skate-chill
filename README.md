@@ -22,6 +22,7 @@ La pose se anima por separado de la física: los pies siguen los trucks mediante
 
 La carretera desciende y se genera en tramos continuos reutilizados a lo lejos mientras avanzas, entre laderas poligonales y palmeras hacia un horizonte marino iluminado por el atardecer. El terreno visual conserva las superficies de colisión originales. Mantén W para repetir los impulsos con el pie; la aceleración ocurre cuando el pie toca el suelo. Al alcanzar 60 km/h, termina el impulso y el skater sigue con ambos pies en la tabla hasta que frenes y te detengas. Mantén Shift para acelerar hasta 120 km/h y adoptar una postura más agachada; al soltarlo conservas la velocidad alcanzada. En crucero no se aplican las resistencias de rodado y aire, aunque las pendientes siguen afectando la velocidad. La inclinación general se ajusta en `config.road.descent`.
 La curvatura suave de la cámara se ajusta en `config.camera.planetCurvature` (0 la desactiva).
+El efecto de pantalla CRT se ajusta en `config.camera.crtStrength` (0 lo desactiva); el HUD permanece nítido.
 Los límites transitables siguen la carretera también durante los saltos y se ajustan en `config.road.rideLimit`.
 Para hacer un manual, suelta W y Shift y mantén M con suficiente velocidad; la tabla levanta la parte delantera sobre las ruedas traseras. Suelta M, frena o deja de avanzar para volver a apoyar las cuatro ruedas.
 
