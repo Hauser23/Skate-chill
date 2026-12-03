@@ -135,6 +135,40 @@ test('body leans into turns and absorbs braking, takeoff and landing smoothly', 
   assert.ok(body.position.y > landed);
 });
 
+test('boost smoothly lowers and leans the rider while keeping both feet on the board', () => {
+  const person = makePerson();
+  const board = { scene: new THREE.Group() };
+  const skater = createSkater(person, board, createWind());
+  const body = person.scene.parent;
+  const player = { charge: 0, charging: false, speed: 10, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
+  const advance = (input = {}) => { for (let i = 0; i < 120; i++) skater.update(1 / 60, 0, player, input); };
+  advance();
+  const ridingHeight = body.position.y, ridingPitch = body.rotation.x;
+  skater.update(1 / 60, 0, player, { boost: true });
+  assert.ok(body.position.y < ridingHeight && body.position.y > ridingHeight - 0.05);
+  advance({ boost: true });
+  assert.ok(body.position.y < ridingHeight - 0.1);
+  assert.ok(body.rotation.x < ridingPitch - 0.2);
+  skater.root.updateMatrixWorld(true);
+  for (const [foot, truck] of [[person.bones.foot_l, config.character.frontTruck], [person.bones.foot_r, config.character.rearTruck]]) {
+    const target = board.scene.localToWorld(new THREE.Vector3(truck, config.character.footHeight, 0));
+    assert.ok(foot.getWorldPosition(new THREE.Vector3()).distanceTo(target) < 1e-6);
+  }
+  advance({ boost: true, brake: true });
+  assert.ok(body.rotation.x > ridingPitch - 0.01);
+  advance({ boost: true });
+  player.charging = true;
+  advance({ boost: true });
+  assert.ok(body.rotation.x > ridingPitch - 0.01);
+  player.charging = false;
+  player.grounded = false;
+  advance({ boost: true });
+  assert.ok(body.rotation.x > ridingPitch - 0.01);
+  player.grounded = true;
+  advance();
+  assert.ok(Math.abs(body.position.y - ridingHeight) < 0.001);
+});
+
 test('manual lifts the front of the board around the rear wheels', () => {
   const person = makePerson();
   const board = { scene: new THREE.Group() };
@@ -222,6 +256,8 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   player.speed = 5;
   for (const pose of [
     { charging: false, charge: 0, pushTimer: 0, manual: 0, turn: 0, landing: 0, grounded: true, maxStretch: 3.2 },
+    { boost: true, maxStretch: 4 },
+    { boost: false, maxStretch: 3.2 },
     { charging: true, charge: config.physics.maxChargeTime, maxStretch: 4 },
     { charging: false, charge: 0, pushTimer: config.physics.pushInterval * 0.3, maxStretch: 4 },
     { pushTimer: 0, manual: 1, maxStretch: 4 },
@@ -229,7 +265,7 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
     { turn: 0, landing: 0, grounded: false, verticalSpeed: 3, maxStretch: 4 },
   ]) {
     Object.assign(player, pose);
-    for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
+    for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player, { boost: pose.boost });
     skater.root.updateMatrixWorld(true);
     pants.skeleton.update();
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(person.scene.getWorldQuaternion(new THREE.Quaternion()));

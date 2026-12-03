@@ -201,7 +201,7 @@ export function createSkater(person, board, wind) {
     joint, position: joint.position.clone(), quaternion: joint.quaternion.clone(),
   }));
   const c = config.character;
-  let crouch = c.baseCrouch, lean = 0, pushStance = 0, takeoffTime = 0, wasGrounded = true;
+  let crouch = c.baseCrouch, lean = 0, pushStance = 0, boostPose = 0, takeoffTime = 0, wasGrounded = true;
   const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
   const from = new THREE.Vector3(), to = new THREE.Vector3();
   const footTarget = new THREE.Vector3(), footPosition = new THREE.Vector3(), ankleOffset = new THREE.Vector3();
@@ -327,6 +327,8 @@ export function createSkater(person, board, wind) {
       const push = player.grounded && player.pushTimer > 0 ? Math.sin(Math.PI * pushPhase) : 0;
       const pushTarget = player.grounded && player.pushTimer > 0 ? 1 : 0;
       pushStance += (pushTarget - pushStance) * (1 - Math.exp(-c.pushStanceResponse * dt));
+      const boostTarget = input.boost && player.grounded && !input.brake && !player.charging && player.pushTimer === 0 ? 1 : 0;
+      boostPose += (boostTarget - boostPose) * (1 - Math.exp(-c.poseResponse * dt));
       model.rotation.y = THREE.MathUtils.lerp(c.rideYaw, c.pushYaw, pushStance);
       if (wasGrounded && !player.grounded && player.verticalSpeed > 0) takeoffTime = c.takeoffStretchTime;
       wasGrounded = player.grounded;
@@ -334,14 +336,15 @@ export function createSkater(person, board, wind) {
       const targetCrouch = takeoffTime > 0 ? 0 : player.grounded
         ? c.baseCrouch + speed * c.speedCrouch + (input.brake ? c.brakeCrouch : 0) +
           Math.abs(player.turn) * speed * c.turnCrouch + charge * c.chargeCrouch +
-          player.landing * c.landingCrouch + manual * c.manualCrouch + push * (c.pushCrouch + speed * c.pushSpeedCrouch)
+          player.landing * c.landingCrouch + manual * c.manualCrouch + boostPose * c.boostCrouch +
+          push * (c.pushCrouch + speed * c.pushSpeedCrouch)
         : c.airCrouch;
       const response = takeoffTime > 0 ? c.takeoffResponse : c.poseResponse;
       crouch += (targetCrouch - crouch) * (1 - Math.exp(-response * dt));
       const targetLean = player.turn * c.turnLean * speed + balance;
       lean += (targetLean - lean) * (1 - Math.exp(-c.poseResponse * dt));
       body.rotation.z = lean - charge * c.chargeForwardLean;
-      body.rotation.x = c.torsoPitch - manual * c.manualPitch - push * c.pushForwardPitch;
+      body.rotation.x = c.torsoPitch - manual * c.manualPitch - push * c.pushForwardPitch - boostPose * c.boostForwardPitch;
       body.position.y = config.physics.boardHeight - crouch;
       body.position.x = pushStance * c.pushWeightSide;
       body.position.z = -0.3 - pushStance * c.pushWeightForward;
