@@ -57,8 +57,6 @@ Para hacer un manual, suelta W y Shift y mantén M con suficiente velocidad. El 
 
 El reproductor selecciona aleatoriamente las canciones locales de `public/music`, incluso desde el menú. Incluye botones de reproducción, pausa y siguiente canción. Si el navegador bloquea la reproducción automática, interactúa con la página o pulsa reproducir.
 
-Para cambiar la selección, coloca archivos de audio autorizados en `public/music` y actualiza la lista de nombres en `src/music.js`. Para mostrar el artista en el reproductor, usa el formato `Artista - Canción.mp3`. Antes de redistribuir o desplegar el juego, comprueba que tienes los permisos necesarios para las canciones incluidas.
-
 ## Compilación y despliegue
 
 ```sh
@@ -99,5 +97,3 @@ Los siguientes recursos se distribuyen bajo [CC0](https://creativecommons.org/pu
 - [Victoria Sunset](https://polyhaven.com/a/victoria_sunset), [Asphalt 06](https://polyhaven.com/a/asphalt_06) y [Grass Ground](https://polyhaven.com/a/grass_ground), de Poly Haven.
 - [Personaje base](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) y [monopatín](https://www.innerscene.com/tools/library/3d-parts/skateboard-a7585732), de Innerscene. El personaje se adapta con materiales y movimientos propios.
 - [Ocean under an orange sky at sunset](https://archive.org/details/Ocean_under_an_orange_sky_at_sunset), de Pedro Sousa: video recortado y combinado con el cielo de la escena.
-
-La música tiene permisos independientes de los recursos anteriores; CC0 no se aplica a ella.
