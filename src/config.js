@@ -26,13 +26,13 @@ export const config = {
     maxStep: 1 / 120,
   },
   camera: {
-    distance: 8.5,
-    height: 3.9,
-    lookAhead: 9,
-    lookHeight: 1.1,
+    distance: 6.5,
+    height: 3.2,
+    lookAhead: 10,
+    lookHeight: 0.4,
     followResponse: 3,
     directionResponse: 2,
     jumpFollow: 0.35,
-    fov: 48,
+    fov: 46,
   },
 };

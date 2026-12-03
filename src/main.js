@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { config } from './config.js';
 import { SkatePhysics } from './physics.js';
 import { createWorld } from './world.js';
+import { createSkater } from './skater.js';
 import './style.css';
 
 const container = document.querySelector('#game');
@@ -24,20 +25,16 @@ function startGame() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2;
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  const sampleGround = createWorld(scene);
+  const world = createWorld(scene);
+  const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
   const skater = createSkater();
   scene.add(skater.root);
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 24),
-    new THREE.MeshBasicMaterial({ color: '#302b2d', transparent: true, opacity: 0.25, depthWrite: false }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(0.55, 1.8, 1);
-  scene.add(shadow);
   const camera = new THREE.PerspectiveCamera(config.camera.fov, window.innerWidth / window.innerHeight, 0.1, 1200);
   const cameraHeading = { value: 0 };
   const target = new THREE.Vector3();
@@ -115,9 +112,7 @@ function startGame() {
     normal.set(player.normal.x, player.normal.y, player.normal.z).normalize();
     skater.root.quaternion.setFromUnitVectors(up, normal);
     skater.root.rotateY(player.heading);
-    const groundHeight = sampleGround(player.x, player.z).height;
-    shadow.position.set(player.x, groundHeight + 0.025, player.z + 0.5);
-    shadow.material.opacity = 0.25 / (1 + Math.max(0, player.y - groundHeight - config.physics.boardHeight));
+    world.update(player.x, player.y, player.z, now / 1000);
     skater.body.rotation.z = -player.turn * 0.12;
     const crouch = player.charging ? player.charge / config.physics.maxChargeTime : 0;
     skater.body.position.y = -0.18 * crouch - 0.12 * player.landing;
@@ -130,50 +125,4 @@ function startGame() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-}
-
-function createSkater() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 1.8), material('#4a3634'));
-  root.add(deck);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.61, 0.025, 1.7), material('#333b3d'));
-  grip.position.y = 0.07;
-  root.add(grip);
-  const wheels = material('#e4bf87');
-  for (const x of [-0.37, 0.37]) {
-    for (const z of [-0.58, 0.58]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.1, 12), wheels);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, -0.08, z);
-      root.add(wheel);
-    }
-  }
-  root.add(body);
-  const pants = material('#4d5a5a');
-  const shirt = material('#e4c5a5');
-  const skin = material('#b87f65');
-  for (const x of [-0.2, 0.2]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.58, 4, 8), pants);
-    leg.position.set(x, 0.55, 0);
-    body.add(leg);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.44), material('#e7d4be'));
-    shoe.position.set(x, 0.16, -0.04);
-    body.add(shoe);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.6, 4, 8), skin);
-    arm.position.set(x * 2.1, 1.36, 0);
-    arm.rotation.z = x * -0.35;
-    body.add(arm);
-  }
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.58, 6, 12), shirt);
-  torso.position.y = 1.48;
-  body.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), skin);
-  head.position.y = 2.18;
-  body.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), material('#403536'));
-  hair.position.y = 2.23;
-  body.add(hair);
-  return { root, body };
 }
