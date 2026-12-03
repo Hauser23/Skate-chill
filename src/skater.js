@@ -3,14 +3,7 @@ import { addCharacterWind } from './wind.js';
 import { config } from './config.js';
 
 export function pushFootOffset(phase) {
-  const poses = [
-    [0, 0, 0, 0],
-    [0.2, 0.22, 0.08, -0.12],
-    [0.4, 0.24, -0.13, -0.16],
-    [0.72, 0.24, -0.13, 0.32],
-    [0.88, 0.14, 0.08, 0.12],
-    [1, 0, 0, 0],
-  ];
+  const poses = config.character.pushFootPoses;
   const t = THREE.MathUtils.clamp(phase, 0, 1);
   for (let i = 1; i < poses.length; i++) {
     const a = poses[i - 1], b = poses[i];
@@ -88,23 +81,25 @@ export function createSkater(person, board, wind) {
   const bindPose = Object.values(joints).map((joint) => ({
     joint, position: joint.position.clone(), quaternion: joint.quaternion.clone(),
   }));
-  const leftBefore = new THREE.Vector3(), rightBefore = new THREE.Vector3();
-  const leftAfter = new THREE.Vector3(), rightAfter = new THREE.Vector3();
+  const c = config.character;
+  let crouch = c.baseCrouch, lean = 0, takeoffTime = 0, wasGrounded = true;
   const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
   const from = new THREE.Vector3(), to = new THREE.Vector3();
+  const footTarget = new THREE.Vector3(), footPosition = new THREE.Vector3(), ankleOffset = new THREE.Vector3();
+  const pushOffset = new THREE.Vector3();
   const parentRotation = new THREE.Quaternion(), rotation = new THREE.Quaternion();
   const modelRotation = new THREE.Quaternion(), partialRotation = new THREE.Quaternion();
-  const ankle = (calf, result) => calf.localToWorld(result.set(0, 0.38, 0));
-  const moveFoot = (foot, before, after) => {
-    foot.parent.worldToLocal(before);
-    foot.parent.worldToLocal(after);
-    foot.position.add(after.sub(before).clampLength(0, 0.5));
-  };
-  const aimLegAt = (desired) => {
-    for (let i = 0; i < 3; i++) {
-      for (const joint of [joints.rightCalf, joints.rightThigh]) {
+  root.updateMatrixWorld(true);
+  const deckRotation = deck.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const footRotations = new Map([joints.leftFoot, joints.rightFoot].map((foot) => [
+    foot, deckRotation.clone().multiply(foot.getWorldQuaternion(new THREE.Quaternion())),
+  ]));
+  const ankle = (calf, result) => calf.localToWorld(result.set(0, c.calfLength, 0));
+  const aimLegAt = (thigh, calf, desired) => {
+    for (let i = 0; i < c.ikIterations; i++) {
+      for (const joint of [calf, thigh]) {
         joint.getWorldPosition(origin);
-        ankle(joints.rightCalf, end);
+        ankle(calf, end);
         from.subVectors(end, origin).normalize();
         to.subVectors(desired, origin).normalize();
         rotation.setFromUnitVectors(from, to);
@@ -114,6 +109,28 @@ export function createSkater(person, board, wind) {
         model.updateWorldMatrix(true, true);
       }
     }
+  };
+  const placeFoot = (thigh, calf, foot, truck, offset) => {
+    ankle(calf, ankleOffset);
+    foot.getWorldPosition(footPosition);
+    ankleOffset.sub(footPosition);
+    footTarget.set(truck, c.footHeight, 0);
+    deck.localToWorld(footTarget);
+    if (offset) {
+      pushOffset.copy(offset).applyQuaternion(manualPivot.getWorldQuaternion(modelRotation));
+      footTarget.add(pushOffset);
+    }
+    target.copy(footTarget).add(ankleOffset);
+    thigh.rotateX(c.kneeSeed);
+    calf.rotateX(c.calfSeed);
+    model.updateWorldMatrix(true, true);
+    aimLegAt(thigh, calf, target);
+    foot.position.copy(foot.parent.worldToLocal(footTarget));
+    if (!offset) {
+      foot.parent.getWorldQuaternion(parentRotation).invert();
+      foot.quaternion.copy(parentRotation.multiply(deck.getWorldQuaternion(rotation)).multiply(footRotations.get(foot)));
+    }
+    model.updateWorldMatrix(true, true);
   };
   const balanceArm = (joint, elbow, side, amount) => {
     joint.getWorldPosition(origin);
@@ -129,7 +146,7 @@ export function createSkater(person, board, wind) {
   };
   return {
     root,
-    update(dt, time, player) {
+    update(dt, time, player, input = {}) {
       for (const pose of bindPose) {
         pose.joint.position.copy(pose.position);
         pose.joint.quaternion.copy(pose.quaternion);
@@ -137,45 +154,40 @@ export function createSkater(person, board, wind) {
       mixer.update(dt);
       const charge = player.charging ? player.charge / config.physics.maxChargeTime : 0;
       const speed = player.speed / config.physics.maxSpeed;
-      const balance = Math.sin(time * 2.2) * (0.03 + speed * 0.05);
+      const balance = Math.sin(time * c.swayFrequency) * (c.idleSway + speed * c.speedSway);
       const manual = player.manual;
-      manualPivot.rotation.x = manual * (config.physics.manualPitch + Math.sin(time * 2.5) * 0.015);
+      manualPivot.rotation.x = manual * (config.physics.manualPitch + Math.sin(time * c.manualSwayFrequency) * c.manualSway);
       const pushPhase = 1 - player.pushTimer / config.physics.pushInterval;
       const push = player.grounded && player.pushTimer > 0 ? Math.sin(Math.PI * pushPhase) : 0;
-      body.rotation.z = -player.turn * 0.15 + balance;
-      body.rotation.x = -0.035 - charge * 0.1 - manual * 0.16;
-      body.position.y = config.physics.boardHeight - 0.02 * player.landing;
-      body.scale.y = 1 - charge * 0.15 - player.landing * 0.05 - manual * 0.06;
-      joints.spine.rotateX(-0.06 - charge * 0.13 - manual * 0.08);
-      joints.head.rotateY(0.7);
-      joints.leftArm.rotateZ(-0.1 - speed * 0.1 - player.turn * 0.1 + balance);
-      joints.rightArm.rotateZ(0.1 + speed * 0.1 - player.turn * 0.1 + balance);
-      joints.rightArm.rotateX(push * 0.2);
+      if (wasGrounded && !player.grounded && player.verticalSpeed > 0) takeoffTime = c.takeoffStretchTime;
+      wasGrounded = player.grounded;
+      takeoffTime = Math.max(0, takeoffTime - dt);
+      const targetCrouch = takeoffTime > 0 ? 0 : player.grounded
+        ? c.baseCrouch + speed * c.speedCrouch + (input.brake ? c.brakeCrouch : 0) +
+          Math.abs(player.turn) * speed * c.turnCrouch + charge * c.chargeCrouch +
+          player.landing * c.landingCrouch + manual * c.manualCrouch + push * c.pushCrouch
+        : c.airCrouch;
+      const response = takeoffTime > 0 ? c.takeoffResponse : c.poseResponse;
+      crouch += (targetCrouch - crouch) * (1 - Math.exp(-response * dt));
+      const targetLean = player.turn * c.turnLean * speed + balance;
+      lean += (targetLean - lean) * (1 - Math.exp(-c.poseResponse * dt));
+      body.rotation.z = lean;
+      body.rotation.x = c.torsoPitch - charge * c.chargePitch - manual * c.manualPitch;
+      body.position.y = config.physics.boardHeight - crouch;
+      joints.spine.rotateX(c.spinePitch - charge * c.spineCharge - manual * c.spineManual);
+      joints.head.rotateY(c.headYaw);
+      joints.leftArm.rotateZ(-c.armRest - speed * c.armSpeed - player.turn * c.armTurn + balance);
+      joints.rightArm.rotateZ(c.armRest + speed * c.armSpeed - player.turn * c.armTurn + balance);
+      joints.rightArm.rotateX(push * c.pushArm);
 
       model.updateWorldMatrix(true, true);
       if (manual > 0) {
-        balanceArm(joints.leftArm, joints.leftElbow, 1, manual * 0.9);
-        balanceArm(joints.rightArm, joints.rightElbow, -1, manual * 0.9);
+        balanceArm(joints.leftArm, joints.leftElbow, 1, manual * c.manualArmBalance);
+        balanceArm(joints.rightArm, joints.rightElbow, -1, manual * c.manualArmBalance);
         model.updateWorldMatrix(true, true);
       }
-      ankle(joints.leftCalf, leftBefore);
-      ankle(joints.rightCalf, rightBefore);
-      const bend = 0.16 + charge * 0.28 + player.landing * 0.14 + manual * 0.25;
-      joints.leftThigh.rotateX(bend);
-      joints.rightThigh.rotateX(bend);
-      joints.leftCalf.rotateX(-bend * 1.5);
-      joints.rightCalf.rotateX(-bend * 1.5);
-      model.updateWorldMatrix(true, true);
-      if (push > 0) {
-        const footOrigin = root.localToWorld(new THREE.Vector3());
-        const footTarget = root.localToWorld(pushFootOffset(pushPhase));
-        target.copy(rightBefore).add(footTarget.sub(footOrigin));
-        aimLegAt(target);
-      }
-      ankle(joints.leftCalf, leftAfter);
-      ankle(joints.rightCalf, rightAfter);
-      moveFoot(joints.leftFoot, leftBefore, leftAfter);
-      moveFoot(joints.rightFoot, rightBefore, rightAfter);
+      placeFoot(joints.leftThigh, joints.leftCalf, joints.leftFoot, c.frontTruck);
+      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck, push > 0 ? pushFootOffset(pushPhase) : null);
     },
   };
 }

@@ -16,6 +16,11 @@ function makePerson() {
   bones.thigh_l.add(bones.calf_l);
   bones.thigh_r.add(bones.calf_r);
   bones.calf_l.position.y = bones.calf_r.position.y = 0.4;
+  bones.thigh_l.position.set(0.1, 0.94, 0);
+  bones.thigh_r.position.set(-0.1, 0.94, 0);
+  bones.thigh_l.rotation.z = bones.thigh_r.rotation.z = Math.PI;
+  bones.foot_l.position.set(0.19, 0.07, 0);
+  bones.foot_r.position.set(-0.19, 0.07, 0);
   bones.upperarm_l.add(bones.lowerarm_l);
   bones.upperarm_r.add(bones.lowerarm_r);
   bones.lowerarm_l.position.set(0.2, -0.2, 0);
@@ -28,23 +33,104 @@ test('skater stands sideways and crouches without changing the board orientation
   const board = { scene: new THREE.Group() };
   const skater = createSkater(person, board, createWind());
   const player = { charge: config.physics.maxChargeTime, charging: true, speed: 0, turn: 0, landing: 0, grounded: true, pushTimer: 0, manual: 0 };
-  skater.update(1 / 60, 0, player, { push: false });
+  for (let i = 0; i < 120; i++) skater.update(1 / 60, 0, player, { push: false });
   assert.ok(Math.abs(person.scene.rotation.y - Math.PI / 2) < 0.2);
   assert.equal(board.scene.rotation.y, Math.PI / 2);
-  assert.ok(person.scene.parent.scale.y < 0.9);
+  assert.ok(person.scene.parent.position.y < config.physics.boardHeight - config.character.baseCrouch);
+  assert.equal(person.scene.parent.scale.y, 1);
 });
 
 test('push pose does not accumulate or stretch feet over repeated frames', () => {
   const person = makePerson();
   const skater = createSkater(person, { scene: new THREE.Group() }, createWind());
   const player = { charge: 0, charging: false, speed: 6, turn: 0, landing: 0, grounded: true, pushTimer: config.physics.pushInterval / 2, manual: 0 };
-  skater.update(1 / 60, 0, player, { push: true });
+  for (let i = 0; i < 120; i++) skater.update(1 / 60, 0, player, { push: true });
   const firstPosition = person.bones.foot_r.position.clone();
   const firstThigh = person.bones.thigh_r.quaternion.clone();
   for (let i = 0; i < 500; i++) skater.update(1 / 60, 0, player, { push: true });
   assert.ok(person.bones.foot_r.position.distanceTo(firstPosition) < 1e-6);
   assert.ok(person.bones.foot_r.position.length() <= 0.7);
   assert.ok(person.bones.thigh_r.quaternion.angleTo(firstThigh) < 1e-6);
+});
+
+test('feet stay at the trucks during turns, braking, ollies and landings', () => {
+  const person = makePerson();
+  const board = { scene: new THREE.Group() };
+  const skater = createSkater(person, board, createWind());
+  const player = { charge: 0, charging: false, speed: 10, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
+  skater.update(1 / 60, 0, player);
+  skater.root.updateMatrixWorld(true);
+  const relativeRotation = (foot) => board.scene.getWorldQuaternion(new THREE.Quaternion()).invert()
+    .multiply(foot.getWorldQuaternion(new THREE.Quaternion()));
+  const rotations = [relativeRotation(person.bones.foot_l), relativeRotation(person.bones.foot_r)];
+  for (const change of [
+    { turn: 1 }, { charging: true, charge: 0.8 }, { charging: false, grounded: false, verticalSpeed: 4 },
+    { grounded: true, verticalSpeed: 0, landing: 1 }, { landing: 0, manual: 1 },
+  ]) {
+    Object.assign(player, change);
+    for (let i = 0; i < 20; i++) skater.update(1 / 60, i / 60, player, { brake: true });
+    skater.root.updateMatrixWorld(true);
+    for (const [index, [bone, truck]] of [[person.bones.foot_l, config.character.frontTruck], [person.bones.foot_r, config.character.rearTruck]].entries()) {
+      const expected = board.scene.localToWorld(new THREE.Vector3(truck, config.character.footHeight, 0));
+      assert.ok(bone.getWorldPosition(new THREE.Vector3()).distanceTo(expected) < 1e-6);
+      assert.ok(relativeRotation(bone).angleTo(rotations[index]) < 1e-6);
+    }
+  }
+});
+
+test('only the pushing foot leaves its truck during a push', () => {
+  const person = makePerson();
+  const board = { scene: new THREE.Group() };
+  const skater = createSkater(person, board, createWind());
+  const phase = config.physics.pushContactPhase;
+  const player = { charge: 0, charging: false, speed: 5, turn: 0, landing: 0, grounded: true, verticalSpeed: 0,
+    pushTimer: config.physics.pushInterval * (1 - phase), manual: 0 };
+  for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player);
+  skater.root.updateMatrixWorld(true);
+  const front = board.scene.localToWorld(new THREE.Vector3(config.character.frontTruck, config.character.footHeight, 0));
+  const rear = board.scene.localToWorld(new THREE.Vector3(config.character.rearTruck, config.character.footHeight, 0));
+  assert.ok(person.bones.foot_l.getWorldPosition(new THREE.Vector3()).distanceTo(front) < 1e-6);
+  assert.ok(person.bones.foot_r.getWorldPosition(new THREE.Vector3()).distanceTo(rear) > 0.1);
+});
+
+test('body leans into turns and absorbs braking, takeoff and landing smoothly', () => {
+  const person = makePerson();
+  const skater = createSkater(person, { scene: new THREE.Group() }, createWind());
+  const body = person.scene.parent;
+  const player = { charge: 0, charging: false, speed: 10, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
+  const advance = (input = {}) => { for (let i = 0; i < 60; i++) skater.update(1 / 60, 0, player, input); };
+  player.speed = 0;
+  advance();
+  const stopped = body.position.y;
+  player.speed = 10;
+  advance();
+  const riding = body.position.y;
+  assert.ok(riding < stopped);
+  advance({ brake: true });
+  assert.ok(body.position.y < riding);
+  player.turn = 1;
+  advance();
+  assert.ok(body.rotation.z > 0);
+  player.turn = -1;
+  advance();
+  assert.ok(body.rotation.z < 0);
+  player.charging = true;
+  player.charge = config.physics.maxChargeTime;
+  advance();
+  const charged = body.position.y;
+  player.charging = false;
+  player.grounded = false;
+  player.verticalSpeed = 5;
+  skater.update(1 / 60, 0, player);
+  assert.ok(body.position.y > charged);
+  player.grounded = true;
+  player.verticalSpeed = 0;
+  player.landing = 1;
+  advance();
+  const landed = body.position.y;
+  player.landing = 0;
+  advance();
+  assert.ok(body.position.y > landed);
 });
 
 test('manual lifts the front of the board around the rear wheels', () => {
