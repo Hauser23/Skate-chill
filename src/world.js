@@ -101,12 +101,13 @@ function makeLensFlare() {
         vec2 s = vec2(sun.x * aspect, sun.y);
         vec2 delta = p - s;
         float radius = length(delta);
-        float halo = glow(p, s, 0.28) * 0.48;
-        float ring = exp(-pow((radius - 0.14) * 38.0, 2.0)) * 0.12;
-        float ghosts = hexGhost(p, s * 0.55, 0.055) * 0.020
-          + hexGhost(p, s * -0.12, 0.085) * 0.020
-          + hexGhost(p, s * -0.50, 0.075) * 0.017
-          + hexGhost(p, s * -0.85, 0.06) * 0.014;
+        float halo = glow(p, s, 0.28) * 0.85 + glow(p, s, 0.65) * 0.22;
+        float ring = exp(-pow((radius - 0.14) * 38.0, 2.0)) * 0.22
+          + exp(-pow((radius - 0.24) * 24.0, 2.0)) * 0.08;
+        float ghosts = hexGhost(p, s * 0.55, 0.055) * 0.075
+          + hexGhost(p, s * -0.12, 0.085) * 0.075
+          + hexGhost(p, s * -0.50, 0.075) * 0.06
+          + hexGhost(p, s * -0.85, 0.06) * 0.05;
         vec3 color = vec3(1.0, 0.42, 0.08) * (halo + ring + ghosts);
         gl_FragColor = vec4(color, visibility);
       }`,
@@ -435,15 +436,15 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.backgroundRotation.y = 2.13;
   scene.backgroundIntensity = 0.04;
   scene.environment = sky;
-  scene.environmentIntensity = 0.25;
+  scene.environmentIntensity = 0.17;
   const horizon = makeHorizon(ocean);
   const oceanSurface = makeOcean();
   scene.add(horizon, oceanSurface);
   const sunGlow = makeSunGlow();
   const lensFlare = makeLensFlare();
   scene.add(sunGlow, lensFlare);
-  scene.add(new THREE.HemisphereLight('#ffdfc3', '#64525f', 1.4));
-  const sunlight = new THREE.DirectionalLight('#ffcb91', 2.6);
+  scene.add(new THREE.HemisphereLight('#ffc18b', '#755048', 1.4));
+  const sunlight = new THREE.DirectionalLight('#ffad63', 2.6);
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(1024, 1024);
   sunlight.shadow.camera.left = sunlight.shadow.camera.bottom = -24;
@@ -480,9 +481,29 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   hillMaterial.flatShading = true;
   hillMaterial.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float relief;')
+      .replace('#include <common>', '#include <common>\nattribute float relief;\nvarying vec2 vTerrainCoord;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vTerrainCoord = uv;
         transformed.y -= relief * smoothstep(140.0, 300.0, abs(cameraPosition.z - transformed.z));`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec2 vTerrainCoord;
+        float terrainHash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+        float terrainPatch(vec2 p) {
+          vec2 cell = floor(p), f = fract(p);
+          float a = terrainHash(cell), b = terrainHash(cell + vec2(1.0, 0.0));
+          float c = terrainHash(cell + vec2(0.0, 1.0)), d = terrainHash(cell + vec2(1.0, 1.0));
+          return f.x + f.y <= 1.0
+            ? a + f.x * (b - a) + f.y * (c - a)
+            : b * (1.0 - f.y) + c * (1.0 - f.x) + d * (f.x + f.y - 1.0);
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float coverage = terrainPatch(vTerrainCoord * 0.32) * 0.75
+          + terrainPatch(vTerrainCoord * 0.7 + 11.0) * 0.25;
+        float grass = smoothstep(0.44, 0.46, coverage);
+        diffuseColor.rgb *= mix(vec3(1.0, 0.76, 0.52), vec3(0.14, 0.7, 0.1), grass);`);
   };
   const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);

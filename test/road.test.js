@@ -198,12 +198,12 @@ test('faceted hills join across chunk boundaries and recycle far ahead without c
     for (const name of ['terrain-left', 'terrain-right', 'scenic-right-hill']) {
       const currentGeometry = chunk.getObjectByName(name).geometry;
       const nextGeometry = next.getObjectByName(name).geometry;
-      for (const attribute of ['position', 'normal']) {
+      for (const attribute of ['position', 'normal', 'uv']) {
         const current = currentGeometry.getAttribute(attribute);
         const adjacent = nextGeometry.getAttribute(attribute);
         for (let col = 0; col <= 10; col++) {
           const last = CHUNK_LENGTH / 2 * 11 + col;
-          for (let axis = 0; axis < 3; axis++) {
+          for (let axis = 0; axis < current.itemSize; axis++) {
             assert.ok(Math.abs(current.getComponent(col, axis) - adjacent.getComponent(last, axis)) < 0.001);
           }
         }
@@ -263,6 +263,14 @@ test('chunks reuse textured terrain and palms over long journeys without grass m
   assert.ok(bank.material.map);
   assert.equal(bank.material.vertexColors, false);
   assert.equal(bank.geometry.getAttribute('color'), undefined);
+  const shader = {
+    vertexShader: '#include <common>\n#include <begin_vertex>',
+    fragmentShader: '#include <common>\n#include <map_fragment>',
+  };
+  bank.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /vTerrainCoord = uv/);
+  assert.match(shader.fragmentShader, /terrainPatch\(vTerrainCoord/);
+  assert.match(shader.fragmentShader, /diffuseColor\.rgb \*= mix/);
 });
 
 test('distant palms disappear and reappear beside recycled terrain', () => {
