@@ -79,6 +79,54 @@ test('downhill reaching the speed limit also ends repeated pushing', () => {
   assert.equal(player.pushTimer, 0);
 });
 
+test('boost reaches 120 km/h and coasts without restarting pushes after release', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, 15, { ...idle, boost: true, push: true });
+  assert.equal(player.speed, config.physics.boostMaxSpeed);
+  assert.equal(player.pushTimer, 0);
+  assert.equal(player.cruising, true);
+
+  advance(player, 2, { ...idle, push: true });
+  assert.equal(player.speed, config.physics.boostMaxSpeed);
+  assert.equal(player.pushTimer, 0);
+  advance(player, 1, { ...idle, brake: true, boost: true });
+  assert.ok(player.speed < config.physics.boostMaxSpeed);
+  advance(player, 10, { ...idle, brake: true, boost: true });
+  assert.equal(player.speed, 0);
+  assert.equal(player.cruising, false);
+  player.reset();
+  assert.equal(player.speed, 0);
+  assert.equal(player.cruising, false);
+});
+
+test('boost does not accelerate while charging or airborne and exits manual', () => {
+  const player = new SkatePhysics(flat);
+  player.speed = config.physics.maxSpeed;
+  player.cruising = true;
+  advance(player, 1, { ...idle, manual: true });
+  assert.ok(player.manual > 0.95);
+  advance(player, 1, { ...idle, manual: true, boost: true });
+  assert.ok(player.manual < 0.01);
+  const speed = player.speed;
+  player.startCharge();
+  advance(player, 0.2, { ...idle, boost: true });
+  assert.equal(player.speed, speed);
+  player.releaseCharge();
+  advance(player, 0.1, { ...idle, boost: true });
+  assert.equal(player.speed, speed);
+});
+
+test('releasing boost above 60 does not snap speed down or gain speed downhill', () => {
+  const player = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: -0.2 } }));
+  advance(player, 8, { ...idle, boost: true });
+  assert.ok(player.speed > config.physics.maxSpeed);
+  const speed = player.speed;
+  advance(player, 1);
+  assert.equal(player.speed, speed);
+  player.reset();
+  assert.equal(player.speed, 0);
+});
+
 test('braking before foot contact cancels that push impulse', () => {
   const player = new SkatePhysics(flat);
   advance(player, 0.1, { ...idle, push: true });
