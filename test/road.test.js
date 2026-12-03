@@ -66,3 +66,58 @@ test('road chunks remain rideable across boundaries and are recycled', () => {
     assert.equal(scene.children.length, initialChildren);
   }
 });
+
+test('rocky hills and coastal banks join cleanly at chunk and water boundaries', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
+  });
+  for (const z of [-160, -80, 0]) {
+    for (const side of [-1, 1]) {
+      const distance = side < 0 ? 25 : 20;
+      const before = world.sampleGround(roadCenter(z - 0.001) + side * distance, z - 0.001).height;
+      const after = world.sampleGround(roadCenter(z + 0.001) + side * distance, z + 0.001).height;
+      assert.ok(Math.abs(before - after) < 0.01, `bank continuity at ${z}, side ${side}`);
+      if (side < 0) assert.ok(before > roadHeight(z) + 10);
+      else assert.ok(before < roadHeight(z) - 2);
+    }
+  }
+  for (const chunk of scene.children.filter((child) => child.name === 'road-chunk')) {
+    const bank = chunk.getObjectByName('terrain-right').geometry.getAttribute('position');
+    const sea = chunk.getObjectByName('coastal-water').geometry.getAttribute('position');
+    for (let row = 0; row <= CHUNK_LENGTH / 2; row++) {
+      const edge = row * 11 + 10, water = row * 2;
+      assert.ok(Math.abs(bank.getX(edge) - sea.getX(water)) < 0.001);
+      assert.ok(Math.abs(bank.getY(edge) - sea.getY(water)) < 0.001);
+      assert.ok(Math.abs(bank.getZ(edge) - sea.getZ(water)) < 0.001);
+    }
+  }
+});
+
+test('chunks reuse terrain, grass and road buffers over long journeys', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
+  });
+  const chunks = scene.children.filter((child) => child.name === 'road-chunk');
+  const terrain = chunks.map((chunk) => chunk.getObjectByName('terrain-left').geometry);
+  const grass = chunks.map((chunk) => chunk.children.find((child) => child.isInstancedMesh));
+  const matrix = new THREE.Matrix4(), position = new THREE.Vector3();
+  for (const z of [-80, -4000, -12000, 4000, 8]) {
+    world.update(roadCenter(z), roadHeight(z), z, 0);
+    const current = scene.children.filter((child) => child.name === 'road-chunk');
+    assert.equal(current.length, chunks.length);
+    assert.ok(current.every((chunk) => chunks.includes(chunk)));
+    assert.ok(current.every((chunk) => terrain.includes(chunk.getObjectByName('terrain-left').geometry)));
+    assert.ok(current.every((chunk) => grass.includes(chunk.children.find((child) => child.isInstancedMesh))));
+  }
+  const centerChunk = chunks.find((chunk) => chunk.userData.index === 0);
+  const patch = centerChunk.children.find((child) => child.isInstancedMesh);
+  for (let i = 0; i < patch.count; i += 29) {
+    patch.getMatrixAt(i, matrix);
+    position.setFromMatrixPosition(matrix);
+    if (position.z >= CHUNK_LENGTH) continue;
+    const ground = world.sampleGround(position.x, position.z);
+    assert.ok(Math.abs(ground.height - position.y) < 0.06, `grass at ${position.z}`);
+  }
+});

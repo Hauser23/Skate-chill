@@ -94,7 +94,9 @@ export const config = {
     ],
   },
   road: {
-    descent: 0.035,
+    descent: 0.07,
+    rideLimit: 8.5,
+    boundarySpeedFactor: 0.8,
   },
   background: {
     cloudDrift: 0.002,

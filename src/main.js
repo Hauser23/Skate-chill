@@ -140,9 +140,11 @@ async function startGame() {
     const groundHeight = sampleGround(player.x, player.z).height;
     const jumpHeight = Math.max(0, player.y - groundHeight - config.physics.boardHeight);
     const forwardLead = player.speed / c.followResponse;
+    const slope = (-player.normal.x * Math.sin(player.heading) - player.normal.z * Math.cos(player.heading)) /
+      Math.max(player.normal.y, config.physics.minGroundNormalY);
     cameraPosition.set(
       player.x + Math.sin(cameraHeading.value) * c.distance - Math.sin(player.heading) * forwardLead,
-      groundHeight + c.height + jumpHeight * c.jumpFollow,
+      groundHeight + c.height + jumpHeight * c.jumpFollow - forwardLead * slope,
       player.z + Math.cos(cameraHeading.value) * c.distance - Math.cos(player.heading) * forwardLead,
     );
     camera.position.lerp(cameraPosition, instant ? 1 : 1 - Math.exp(-c.followResponse * dt));
