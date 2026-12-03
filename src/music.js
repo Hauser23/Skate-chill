@@ -39,7 +39,7 @@ export function createMusicPlayer() {
     }).catch((cause) => {
       if (request === playRequest) {
         if (cause.name === 'NotAllowedError') {
-          status.textContent = 'Pulsa reproducir para escuchar.';
+          status.textContent = 'Toca la pantalla para activar la música.';
         } else {
           shouldResume = false;
           console.error('No se pudo reproducir la canción:', cause);
@@ -94,6 +94,8 @@ export function createMusicPlayer() {
     if (shouldResume && audio.paused && !musicControl) playAudio();
   }
   document.addEventListener('pointerdown', resumeOnInteraction);
+  document.addEventListener('touchend', resumeOnInteraction);
+  document.addEventListener('click', resumeOnInteraction);
   document.addEventListener('keydown', resumeOnInteraction);
   selectRandomTrack();
 }

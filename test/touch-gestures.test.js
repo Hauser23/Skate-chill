@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInputState } from '../src/controls.js';
+import { SkatePhysics } from '../src/physics.js';
 import { createTouchGestures } from '../src/touch-gestures.js';
 
 function setup() {
@@ -30,22 +31,22 @@ test('swipes latch acceleration or braking, and clearing leaves keyboard input i
   assert.equal(controls.input.left, true);
 });
 
-test('single taps toggle steering and double taps jump without steering', async () => {
+test('single taps steer briefly in the requested screen direction and double taps jump', async () => {
   const { player, controls, gestures, event, gesture } = setup();
   gesture(event(50, 100, 0), event(50, 100, 20));
   gestures.cancel(event(50, 100, 21));
   await new Promise((resolve) => setTimeout(resolve, 320));
   assert.equal(controls.input.left, true);
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  assert.equal(controls.input.left, false);
   gesture(event(300, 100, 400), event(300, 100, 420));
   await new Promise((resolve) => setTimeout(resolve, 320));
-  assert.equal(controls.input.left, false);
   assert.equal(controls.input.right, true);
+  assert.equal(controls.input.left, false);
   gesture(event(300, 100, 800), event(300, 100, 820));
   gesture(event(302, 100, 920), event(302, 100, 940));
   assert.equal(player.jumps, 1);
-  assert.equal(controls.input.right, true);
-  gesture(event(300, 100, 1300), event(300, 100, 1320));
-  await new Promise((resolve) => setTimeout(resolve, 320));
+  await new Promise((resolve) => setTimeout(resolve, 220));
   assert.equal(controls.input.right, false);
   gestures.clear();
 });
@@ -61,4 +62,23 @@ test('cancelled gestures and pending taps do not leave controls active', async (
   gesture(event(50, 200, 500), event(50, 100, 600));
   gestures.clear();
   assert.equal(controls.input.boost, false);
+});
+
+test('a left tap produces a limited left turn at cruising speed', async () => {
+  const player = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: 0 } }), () => 0);
+  player.speed = 60 / 3.6;
+  player.cruising = true;
+  const controls = createInputState(player, () => player.reset());
+  const gestures = createTouchGestures(controls, () => 400);
+  const point = { pointerId: 1, clientX: 50, clientY: 100, timeStamp: 0 };
+  gestures.start(point);
+  gestures.end({ ...point, timeStamp: 20 });
+  await new Promise((resolve) => setTimeout(resolve, 320));
+  for (let i = 0; i < 50; i++) {
+    player.step(0.02, controls.input);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.ok(player.heading > 0 && player.heading < 0.3, `heading was ${player.heading} radians`);
+  assert.ok(player.x < 0);
+  gestures.clear();
 });

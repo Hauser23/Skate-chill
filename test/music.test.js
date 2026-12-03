@@ -36,7 +36,7 @@ test('local playlist retries blocked autoplay on interaction and respects pause'
     attempts = 0;
     play() {
       this.attempts++;
-      if (this.attempts === 1) return Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+      if (this.attempts <= 2) return Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
       this.paused = false;
       this.dispatchEvent(new Event('play'));
       return Promise.resolve();
@@ -69,12 +69,17 @@ test('local playlist retries blocked autoplay on interaction and respects pause'
   createMusicPlayer();
   await new Promise(setImmediate);
   assert.match(nodes['#music-audio'].src, /^https:\/\/example\.test\/game\/music\/.+\.mp3$/);
-  assert.match(nodes['#music-status'].textContent, /Pulsa reproducir/);
+  assert.match(nodes['#music-status'].textContent, /Toca la pantalla/);
   fakeDocument.dispatchEvent(new Event('pointerdown'));
+  await new Promise(setImmediate);
+  assert.equal(nodes['#music-audio'].paused, true);
+  fakeDocument.dispatchEvent(new Event('touchend'));
   await new Promise(setImmediate);
   assert.equal(nodes['#music-audio'].paused, false);
   nodes['#music-play'].dispatchEvent(new Event('click'));
   fakeDocument.dispatchEvent(new Event('pointerdown'));
+  fakeDocument.dispatchEvent(new Event('touchend'));
+  fakeDocument.dispatchEvent(new Event('click'));
   assert.equal(nodes['#music-audio'].paused, true);
   const previousTrack = nodes['#music-audio'].src;
   nodes['#music-next'].dispatchEvent(new Event('click'));

@@ -4,6 +4,7 @@ export function createTouchGestures(controls, width) {
   let pendingTap = null;
   let tapTimer = null;
   let steering = null;
+  let steeringTimer = null;
 
   function clearPendingTap() {
     clearTimeout(tapTimer);
@@ -17,9 +18,15 @@ export function createTouchGestures(controls, width) {
   }
 
   function steer(side) {
+    clearTimeout(steeringTimer);
     if (steering) controls.release(steering, source);
-    steering = steering === side ? null : side;
-    if (steering) controls.press(steering, source);
+    steering = side;
+    controls.press(steering, source);
+    steeringTimer = setTimeout(() => {
+      controls.release(steering, source);
+      steering = null;
+      steeringTimer = null;
+    }, 200);
   }
 
   function start(event) {
@@ -67,6 +74,8 @@ export function createTouchGestures(controls, width) {
     pointer = null;
     clearPendingTap();
     stopDrive();
+    clearTimeout(steeringTimer);
+    steeringTimer = null;
     if (steering) controls.release(steering, source);
     steering = null;
   }
