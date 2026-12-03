@@ -10,6 +10,7 @@ import { SkatePhysics } from './physics.js';
 import { createWorld } from './world.js';
 import { createSkater } from './skater.js';
 import { createWind } from './wind.js';
+import { createBoostEffects } from './boost-effects.js';
 import './style.css';
 
 const container = document.querySelector('#game');
@@ -77,6 +78,7 @@ async function startGame() {
     Math.tan(THREE.MathUtils.degToRad(config.camera.fov) * 0.5) * (1 + config.camera.planetCurvature),
   ));
   const camera = new THREE.PerspectiveCamera(cameraFov, window.innerWidth / window.innerHeight, 0.1, 1200);
+  const boostEffects = createBoostEffects(scene);
   const composer = new EffectComposer(renderer);
   composer.renderTarget1.samples = 4;
   composer.renderTarget2.samples = 4;
@@ -156,6 +158,7 @@ async function startGame() {
 
   function reset() {
     player.reset();
+    boostEffects.reset();
     cameraHeading.value = 0;
     updateCamera(1, true);
   }
@@ -234,6 +237,7 @@ async function startGame() {
     crt.uniforms.time.value = time;
     skater.update(elapsed, time, player, input);
     updateCamera(elapsed);
+    boostEffects.update(elapsed, time, player, input, camera, renderer.getPixelRatio());
     world.update(player.x, player.y, player.z, time, camera);
     world.updateLensFlare(camera);
     const kmh = Math.round(player.speed * 3.6);
