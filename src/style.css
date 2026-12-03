@@ -114,6 +114,7 @@ h1 em { font-weight: 400; color: #ffe0ad; }
   .intro { left: 6%; top: 19%; }
   .intro-copy { font-size: 11px; }
   .music-panel { left: 16px; top: 16px; }
+  body:not(.playing) .music-panel { left: max(24px, calc((100% - 460px) / 2), env(safe-area-inset-left)); right: max(24px, calc((100% - 460px) / 2), env(safe-area-inset-right)); top: max(24px, env(safe-area-inset-top)); width: auto; }
   .speed-number { right: 16px; bottom: 38px; }
   .bottom-bar { padding: 14px 60px 14px 20px; min-height: 100px; }
   .controls { gap: 10px 14px; }
