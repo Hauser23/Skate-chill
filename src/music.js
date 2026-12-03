@@ -15,17 +15,16 @@ export function trackName(filename) {
 }
 
 export function createMusicPlayer() {
-  const input = document.querySelector('#music-files');
   const audio = document.querySelector('#music-audio');
   const title = document.querySelector('#music-title');
   const artist = document.querySelector('#music-artist');
   const status = document.querySelector('#music-status');
   const play = document.querySelector('#music-play');
   const next = document.querySelector('#music-next');
-  const add = document.querySelector('#music-add');
-  let tracks = [];
+  const tracks = ['Caligula.mp3', 'Nome da musica.mp3'];
   let current = -1;
   let playRequest = 0;
+  let shouldResume = true;
 
   function showPlaybackState() {
     const playing = !audio.paused && !audio.ended;
@@ -35,9 +34,17 @@ export function createMusicPlayer() {
 
   function playAudio() {
     const request = ++playRequest;
-    audio.play().catch(() => {
+    audio.play().then(() => {
+      if (request === playRequest) status.textContent = '';
+    }).catch((cause) => {
       if (request === playRequest) {
-        status.textContent = 'No se pudo reproducir este archivo.';
+        if (cause.name === 'NotAllowedError') {
+          status.textContent = 'Pulsa reproducir para escuchar.';
+        } else {
+          shouldResume = false;
+          console.error('No se pudo reproducir la canción:', cause);
+          status.textContent = 'No se pudo reproducir este archivo.';
+        }
         showPlaybackState();
       }
     });
@@ -46,12 +53,13 @@ export function createMusicPlayer() {
   function selectTrack(index) {
     current = index;
     const track = tracks[index];
-    const name = trackName(track.file.name);
+    const name = trackName(track);
     title.textContent = name.title;
     title.title = title.textContent;
     artist.textContent = `${name.artist} · aleatorio`;
     status.textContent = '';
-    audio.src = track.url;
+    audio.src = new URL(`music/${encodeURIComponent(track)}`, document.baseURI).href;
+    shouldResume = true;
     playAudio();
   }
 
@@ -60,27 +68,14 @@ export function createMusicPlayer() {
     if (index >= 0) selectTrack(index);
   }
 
-  add.addEventListener('click', () => input.click());
-  input.addEventListener('change', () => {
-    const files = Array.from(input.files);
-    if (!files.length) return;
-    ++playRequest;
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-    for (const track of tracks) URL.revokeObjectURL(track.url);
-    tracks = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
-    current = -1;
-    play.disabled = next.disabled = false;
-    input.value = '';
-    selectRandomTrack();
-  });
   play.addEventListener('click', () => {
     if (audio.paused) {
       status.textContent = '';
+      shouldResume = true;
       playAudio();
     } else {
       ++playRequest;
+      shouldResume = false;
       audio.pause();
     }
   });
@@ -89,9 +84,16 @@ export function createMusicPlayer() {
   audio.addEventListener('pause', showPlaybackState);
   audio.addEventListener('ended', selectRandomTrack);
   audio.addEventListener('error', () => {
-    if (audio.currentSrc) status.textContent = 'No se pudo reproducir este archivo.';
+    if (audio.currentSrc) {
+      shouldResume = false;
+      status.textContent = 'No se pudo reproducir este archivo.';
+    }
   });
-  window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) for (const track of tracks) URL.revokeObjectURL(track.url);
-  });
+  function resumeOnInteraction(event) {
+    const musicControl = event.target instanceof Element && event.target.closest('.music-controls');
+    if (shouldResume && audio.paused && !musicControl) playAudio();
+  }
+  document.addEventListener('pointerdown', resumeOnInteraction);
+  document.addEventListener('keydown', resumeOnInteraction);
+  selectRandomTrack();
 }

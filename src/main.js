@@ -12,6 +12,8 @@ import { createSkater } from './skater.js';
 import { createWind } from './wind.js';
 import { createBoostEffects } from './boost-effects.js';
 import { createMusicPlayer } from './music.js';
+import { createInputState } from './controls.js';
+import { createTouchGestures } from './touch-gestures.js';
 import './style.css';
 
 const container = document.querySelector('#game');
@@ -59,8 +61,11 @@ async function startGame() {
     gltfLoader.loadAsync(assetUrl('skateboard.glb')),
     oceanReady,
   ]);
-  await oceanVideo.play();
   const ocean = new THREE.VideoTexture(oceanVideo);
+  oceanVideo.play().catch((cause) => {
+    console.warn('El fondo animado espera una interacción:', cause);
+    document.querySelector('#welcome-video-status').textContent = 'Pulsa empezar para activar el fondo animado.';
+  });
   ocean.colorSpace = THREE.SRGBColorSpace;
   ocean.wrapS = THREE.MirroredRepeatWrapping;
   for (const map of [asphalt, ground]) {
@@ -152,11 +157,19 @@ async function startGame() {
   const cameraPosition = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const normal = new THREE.Vector3();
-  const input = { push: false, brake: false, left: false, right: false, manual: false, boost: false };
-  const held = new Set();
-  const keyMap = { KeyW: 'push', KeyS: 'brake', KeyA: 'left', KeyD: 'right', KeyM: 'manual', ShiftLeft: 'boost', ShiftRight: 'boost' };
+  let playing = false;
+  const controls = createInputState(player, reset);
+  const gestures = createTouchGestures(controls, () => window.innerWidth);
+  const input = controls.input;
+  const demoInput = { push: true, brake: false, left: false, right: false, manual: false, boost: false };
+  const keyMap = { KeyW: 'push', KeyS: 'brake', KeyA: 'left', KeyD: 'right', KeyM: 'manual',
+    ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'ollie', KeyR: 'reset' };
+  const pointers = new Map();
+  const touchButtons = document.querySelectorAll('.touch-controls [data-action]');
+  const startButton = document.querySelector('#start');
 
   function reset() {
+    gestures.clear();
     player.reset();
     boostEffects.reset();
     cameraHeading.value = 0;
@@ -164,30 +177,94 @@ async function startGame() {
   }
 
   window.addEventListener('keydown', (event) => {
+    if (!playing) return;
     if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [contenteditable="true"]')
       && (event.code === 'Space' || event.code === 'Enter')) return;
-    if (event.code in keyMap || ['Space', 'KeyR'].includes(event.code)) event.preventDefault();
-    if (held.has(event.code)) return;
-    held.add(event.code);
-    if (event.code in keyMap) input[keyMap[event.code]] = true;
-    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') input.boost = true;
-    if (event.code === 'Space') player.startCharge();
-    if (event.code === 'KeyR') reset();
+    if (!(event.code in keyMap)) return;
+    event.preventDefault();
+    controls.press(keyMap[event.code], `key:${event.code}`);
   });
   window.addEventListener('keyup', (event) => {
-    held.delete(event.code);
-    if (event.code in keyMap) input[keyMap[event.code]] = false;
-    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') input.boost = held.has('ShiftLeft') || held.has('ShiftRight');
-    if (event.code === 'Space') player.releaseCharge();
+    if (event.code in keyMap) controls.release(keyMap[event.code], `key:${event.code}`);
   });
-  window.addEventListener('blur', () => {
-    held.clear();
-    Object.keys(input).forEach((key) => { input[key] = false; });
-    player.charging = false;
-    player.charge = 0;
+  for (const button of touchButtons) {
+    button.addEventListener('keydown', (event) => {
+      if (!playing || !['Space', 'Enter'].includes(event.code)) return;
+      event.preventDefault();
+      if (button.dataset.action === 'manual') gestures.stopDrive();
+      controls.press(button.dataset.action, `button:${event.code}`);
+      button.dataset.pressed = 'true';
+    });
+    button.addEventListener('keyup', (event) => {
+      if (!['Space', 'Enter'].includes(event.code)) return;
+      event.preventDefault();
+      controls.release(button.dataset.action, `button:${event.code}`);
+      button.dataset.pressed = String([...pointers.values()].includes(button));
+    });
+    button.addEventListener('blur', () => {
+      controls.release(button.dataset.action, 'button:Space', true);
+      controls.release(button.dataset.action, 'button:Enter', true);
+      button.dataset.pressed = String([...pointers.values()].includes(button));
+    });
+    button.addEventListener('pointerdown', (event) => {
+      if (!playing || event.button !== 0 || pointers.has(event.pointerId)) return;
+      event.preventDefault();
+      if (button.dataset.action === 'manual') gestures.stopDrive();
+      button.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, button);
+      button.dataset.pressed = 'true';
+      controls.press(button.dataset.action, `pointer:${event.pointerId}`);
+    });
+    const release = (event, cancelled) => {
+      if (pointers.get(event.pointerId) !== button) return;
+      pointers.delete(event.pointerId);
+      button.dataset.pressed = String([...pointers.values()].includes(button));
+      controls.release(button.dataset.action, `pointer:${event.pointerId}`, cancelled);
+    };
+    button.addEventListener('pointerup', (event) => release(event, false));
+    button.addEventListener('pointercancel', (event) => release(event, true));
+    button.addEventListener('lostpointercapture', (event) => release(event, true));
+  }
+  function clearControls() {
+    pointers.clear();
+    for (const button of touchButtons) button.dataset.pressed = 'false';
+    gestures.clear();
+    controls.clear();
+  }
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!playing || event.pointerType !== 'touch') return;
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    gestures.start(event);
   });
+  canvas.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') gestures.end(event);
+  });
+  canvas.addEventListener('pointercancel', (event) => gestures.cancel(event));
+  canvas.addEventListener('lostpointercapture', (event) => gestures.cancel(event));
+  window.addEventListener('blur', clearControls);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearControls();
+  });
+  startButton.addEventListener('click', () => {
+    oceanVideo.play().catch((cause) => {
+      console.error('No se pudo reproducir el fondo del océano:', cause);
+      error.textContent = 'No se pudo reproducir el fondo del océano. El juego seguirá disponible.';
+      error.hidden = false;
+    });
+    playing = true;
+    clearControls();
+    document.body.classList.add('playing');
+    document.querySelector('#welcome').hidden = true;
+    startButton.blur();
+  }, { once: true });
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(
+      Math.tan(THREE.MathUtils.degToRad(cameraFov) * 0.5) * Math.max(1, 1.4 / camera.aspect),
+    ));
+    camera.fov = Math.min(camera.fov, 100);
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
@@ -219,14 +296,18 @@ async function startGame() {
   }
 
   reset();
+  window.dispatchEvent(new Event('resize'));
+  startButton.disabled = false;
+  startButton.textContent = 'Empezar el paseo';
   let lastTime = performance.now();
+  let firstFrame = true;
   function frame(now) {
     const elapsed = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
     let remaining = elapsed;
     while (remaining > 0) {
       const dt = Math.min(remaining, config.physics.maxStep);
-      player.step(dt, input);
+      player.step(dt, playing ? input : demoInput);
       remaining -= dt;
     }
 
@@ -237,13 +318,17 @@ async function startGame() {
     const time = now / 1000;
     wind.time.value = time;
     crt.uniforms.time.value = time;
-    skater.update(elapsed, time, player, input);
+    skater.update(elapsed, time, player, playing ? input : demoInput);
     updateCamera(elapsed);
     boostEffects.update(elapsed, time, player, input, camera, renderer.getPixelRatio());
     world.update(player.x, player.y, player.z, time, camera);
     world.updateLensFlare(camera);
     speedLabel.textContent = String(Math.round(player.speed * 3.6));
     composer.render();
+    if (firstFrame) {
+      container.classList.add('ready');
+      firstFrame = false;
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

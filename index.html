@@ -2,13 +2,15 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#c77854" />
+    <link rel="preload" href="./assets/person.glb" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="./assets/skateboard.glb" as="fetch" crossorigin="anonymous" />
     <title>Skate Chill — carretera al atardecer</title>
   </head>
   <body>
     <div id="app">
-      <div id="game"></div>
+      <div id="game" style="background-image: url('./assets/loading-scene.jpg')"></div>
       <div class="interface">
         <header class="topbar">
           <div class="brand"><span class="brand-mark">S<span>✳</span></span><span>SKATE<br />CHILL</span></div>
@@ -25,21 +27,27 @@
         <aside class="music-panel" aria-label="Reproductor de música">
           <div class="music-art" aria-hidden="true"><span>♪</span></div>
           <div class="music-info">
-            <strong id="music-title">Tu música</strong>
-            <span id="music-artist">Elige archivos para escuchar</span>
+            <strong id="music-title">Música</strong>
+            <span id="music-artist">Cargando canciones…</span>
             <span id="music-status" role="status"></span>
           </div>
           <div class="music-controls">
-            <button id="music-play" class="music-play" type="button" aria-label="Reproducir" disabled>
+            <button id="music-play" class="music-play" type="button" aria-label="Reproducir">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play-icon" d="M9 6v12l9-6z"/><path class="pause-icon" d="M7.5 6h3v12h-3zm6 0h3v12h-3z"/></svg>
             </button>
-            <button id="music-next" class="music-next" type="button" aria-label="Siguiente canción aleatoria" title="Siguiente canción aleatoria" disabled><span aria-hidden="true">▶▏</span></button>
-            <button id="music-add" class="music-add" type="button" aria-label="Elegir archivos de música" title="Elegir archivos de música"><span aria-hidden="true">＋</span></button>
+            <button id="music-next" class="music-next" type="button" aria-label="Siguiente canción aleatoria" title="Siguiente canción aleatoria"><span aria-hidden="true">▶▏</span></button>
           </div>
-          <input id="music-files" type="file" accept="audio/*" multiple hidden />
           <audio id="music-audio" preload="metadata"></audio>
         </aside>
         <output class="speed-number" aria-label="Velocidad en kilómetros por hora"><span id="speed">0</span><span class="speed-unit">km/h</span></output>
+
+        <div class="touch-controls" aria-label="Controles táctiles">
+          <div class="touch-guide">TOCA UN LADO PARA GIRAR · DESLIZA ↑ ACELERAR ↓ FRENAR · DOBLE TOQUE SALTAR</div>
+          <div class="touch-actions">
+            <button type="button" data-action="reset" aria-label="Reiniciar">↺</button>
+            <button type="button" data-action="manual">MANUAL</button>
+          </div>
+        </div>
 
         <footer class="bottom-bar">
           <div class="controls">
@@ -54,6 +62,17 @@
           <div class="footer-note">MANTÉN ESPACIO Y SUELTA PARA SALTAR <span>↗</span></div>
         </footer>
       </div>
+      <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+        <div class="welcome-card">
+          <p class="welcome-eyebrow">SKATE CHILL · COSTA AL ATARDECER</p>
+          <h1 id="welcome-title">La carretera<br /><em>es tuya.</em></h1>
+          <p class="welcome-copy">Una tabla, el mar y el último sol del día. No hay prisa: solo sigue adelante.</p>
+          <p class="welcome-hint">En móvil, toca un lado para girar (tócalo de nuevo para dejar de girar), desliza arriba o abajo para acelerar o frenar y da un doble toque para saltar.</p>
+          <p class="welcome-music">Controla la música desde el reproductor de arriba.</p>
+          <p id="welcome-video-status" class="welcome-music" role="status"></p>
+          <button id="start" type="button" disabled>Cargando el paseo…</button>
+        </div>
+      </section>
       <div id="error" role="alert" hidden></div>
     </div>
     <script type="module" src="./src/main.js"></script>
