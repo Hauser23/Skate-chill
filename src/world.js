@@ -527,7 +527,11 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
         float coverage = terrainPatch(vTerrainCoord * 0.32) * 0.75
           + terrainPatch(vTerrainCoord * 0.7 + 11.0) * 0.25;
         float grass = smoothstep(0.44, 0.46, coverage);
-        diffuseColor.rgb *= mix(vec3(1.0, 0.76, 0.52), vec3(0.14, 0.7, 0.1), grass);`);
+        diffuseColor.rgb *= mix(vec3(0.8, 0.61, 0.42), vec3(0.11, 0.56, 0.08), grass);`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= 1.15;
+        reflectedLight.indirectDiffuse *= vec3(0.27, 0.31, 0.38);
+        reflectedLight.indirectSpecular *= 0.35;`);
   };
   const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);
