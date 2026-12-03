@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addCharacterWind, updateShirtWind } from './wind.js';
+import { addCharacterWind, addHairWind, updateShirtWind } from './wind.js';
 import { config } from './config.js';
 
 export function pushFootOffset(phase) {
@@ -41,6 +41,56 @@ function stabilizePantsSkin(pants) {
     skinWeight.setComponent(i, pelvisSlot, skinWeight.getComponent(i, pelvisSlot) + transferred);
   }
   skinWeight.needsUpdate = true;
+}
+
+function addShoulderHair(model, head, wind) {
+  const positions = [], colors = [], flex = [], indices = [];
+  const vertex = new THREE.Vector3();
+  const color = new THREE.Color();
+  const strands = 36, segments = 5;
+  model.updateWorldMatrix(true, true);
+  for (let strand = 0; strand < strands; strand++) {
+    const angle = -1.68 + 3.36 * (strand + 0.5) / strands;
+    const length = 0.30 + 0.018 * Math.sin(strand * 2.37) + 0.008 * Math.cos(strand * 1.71);
+    color.setHSL(0.055, 0.31, 0.038 + 0.012 * (0.5 + 0.5 * Math.sin(strand * 1.8)));
+    const first = positions.length / 3;
+    for (let row = 0; row <= segments; row++) {
+      const t = row / segments;
+      const spread = 0.085 + t * 0.025;
+      const back = 0.10 + t * 0.015;
+      const halfWidth = 0.095 * (1 - 0.18 * t);
+      for (const edge of [-1, 1]) {
+        const a = angle + edge * halfWidth;
+        vertex.set(
+          Math.sin(a) * spread,
+          1.72 - length * t + 0.008 * Math.cos(angle * 2),
+          0.045 - Math.cos(a) * back + 0.007 * Math.sin(strand * 1.3 + t * 3) * t,
+        );
+        model.localToWorld(vertex);
+        head.worldToLocal(vertex);
+        positions.push(vertex.x, vertex.y, vertex.z);
+        colors.push(color.r, color.g, color.b);
+        flex.push(t * t);
+      }
+      if (row < segments) {
+        const n = first + row * 2;
+        indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('hairFlex', new THREE.Float32BufferAttribute(flex, 1));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  geometry.boundingSphere.radius += config.wind.hairBase + config.wind.hairSpeed + config.wind.hairGust;
+  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  addHairWind(material, wind);
+  const hair = new THREE.Mesh(geometry, material);
+  hair.name = 'shoulder-length-hair';
+  head.add(hair);
 }
 
 export function createSkater(person, board, wind) {
@@ -146,6 +196,7 @@ export function createSkater(person, board, wind) {
     leftCalf: bone('calf_l'), rightCalf: bone('calf_r'),
     leftFoot: bone('foot_l'), rightFoot: bone('foot_r'),
   };
+  addShoulderHair(model, joints.head, wind);
   const bindPose = Object.values(joints).map((joint) => ({
     joint, position: joint.position.clone(), quaternion: joint.quaternion.clone(),
   }));

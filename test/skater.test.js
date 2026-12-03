@@ -173,6 +173,21 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   const person = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
   const board = { scene: new THREE.Group() };
   const skater = createSkater(person, board, createWind());
+  const hair = person.scene.getObjectByName('shoulder-length-hair');
+  assert.equal(hair.parent, person.scene.getObjectByName('head'));
+  const positions = hair.geometry.getAttribute('position');
+  const flex = hair.geometry.getAttribute('hairFlex');
+  const hairPoint = new THREE.Vector3();
+  const heights = [];
+  for (let i = 0; i < positions.count; i++) {
+    hairPoint.fromBufferAttribute(positions, i);
+    hair.localToWorld(hairPoint);
+    person.scene.worldToLocal(hairPoint);
+    heights.push(hairPoint.y);
+    assert.ok(flex.getX(i) >= 0 && flex.getX(i) <= 1);
+  }
+  assert.ok(Math.min(...heights) < 1.45 && Math.min(...heights) > 1.35);
+  assert.ok(Math.max(...heights) > 1.7);
   const pants = person.scene.getObjectByName('male_casualsuit02_2');
   const count = pants.geometry.attributes.position.count;
   const indices = pants.geometry.index;
