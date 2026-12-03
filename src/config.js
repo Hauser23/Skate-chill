@@ -111,8 +111,6 @@ export const config = {
   },
   background: {
     cloudDrift: 0.002,
-    cloudOpacity: 0.18,
-    hillParallax: 0.00008,
   },
   camera: {
     distance: 4.7,

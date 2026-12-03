@@ -48,72 +48,6 @@ function addStrip(scene, left, right, zStart, zEnd, material, offset) {
   return mesh;
 }
 
-function makeSeaMaterial() {
-  return new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `varying vec3 vWorld;
-      varying float vShoreDistance;
-      void main() {
-        vec4 world = modelMatrix * vec4(position, 1.0);
-        vWorld = world.xyz;
-        vShoreDistance = uv.x * 5.0 - 29.0;
-        gl_Position = projectionMatrix * viewMatrix * world;
-      }`,
-    fragmentShader: `uniform float time;
-      varying vec3 vWorld;
-      varying float vShoreDistance;
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
-      }
-      void main() {
-        vec2 drift = vec2(time * 0.08, -time * 0.10);
-        float ripples = noise(vWorld.xz * 0.18 + drift);
-        float waves = sin(vWorld.z * 0.23 + vWorld.x * 0.17 + ripples * 3.0 + time * 0.55);
-        waves += 0.5 * sin(vWorld.z * 0.57 - vWorld.x * 0.31 - time * 0.4);
-        waves += 0.25 * sin(vWorld.z * 1.1 + vWorld.x * 0.62 + time * 0.8);
-        float shimmer = pow(clamp(waves * 0.26 + 0.5, 0.0, 1.0), 6.0)
-          * (0.25 + 0.75 * noise(vWorld.xz * 0.5 - drift));
-        float distanceAhead = cameraPosition.z - vWorld.z;
-        float reflection = exp(-abs(vWorld.x - cameraPosition.x - distanceAhead * 0.07 - 14.0) * 0.03);
-        float distanceFade = smoothstep(0.0, 300.0, length(vWorld - cameraPosition));
-        float offshore = smoothstep(0.0, 120.0, vShoreDistance);
-        vec3 water = mix(vec3(0.025, 0.24, 0.22), vec3(0.025, 0.11, 0.15), offshore);
-        water *= 0.9 + waves * 0.06;
-        water += vec3(0.10, 0.19, 0.16) * shimmer;
-        water += vec3(0.9, 0.48, 0.20) * reflection * (0.05 + shimmer * 0.7);
-        water = mix(water, vec3(0.28, 0.25, 0.28), distanceFade * 0.55);
-        float horizonFade = 1.0 - smoothstep(250.0, 390.0, length(vWorld - cameraPosition));
-        gl_FragColor = vec4(water, horizonFade);
-      }`,
-  });
-}
-
-function seaGeometry(zStart, zEnd, geometry = new THREE.BufferGeometry()) {
-  const vertices = [], uvs = [], indices = [];
-  const rows = CHUNK_LENGTH / 2;
-  for (let i = 0; i <= rows; i++) {
-    const z = zStart + (zEnd - zStart) * i / rows;
-    for (const distance of [29, 500]) {
-      vertices.push(roadCenter(z) + distance, roadHeight(z) - 5.025, z);
-      uvs.push(distance / 5, z / 5);
-    }
-    if (i < rows) {
-      const n = i * 2;
-      indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
-    }
-  }
-  return updateGeometry(geometry, vertices, uvs, indices);
-}
-
 function makeSunGlow() {
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     transparent: true,
@@ -185,51 +119,10 @@ function makeLensFlare() {
   return flare;
 }
 
-function makeDistantHills() {
-  const hills = new THREE.Group();
-  hills.name = 'distant-hills';
-  for (const [radius, height, color] of [[420, 17, '#796f73'], [520, 25, '#8e8181']]) {
-    const vertices = [], fades = [], indices = [];
-    const segments = 256;
-    for (let i = 0; i <= segments; i++) {
-      const angle = i * Math.PI * 2 / segments;
-      const ridge = height * (0.42 + 0.2 * Math.sin(angle * 9 + radius) + 0.16 * Math.sin(angle * 23) + 0.08 * Math.sin(angle * 37));
-      const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
-      vertices.push(x, -18, z, x, ridge, z);
-      fades.push(0, 1);
-      if (i < segments) {
-        const n = i * 2;
-        indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    geometry.setAttribute('fade', new THREE.Float32BufferAttribute(fades, 1));
-    geometry.setIndex(indices);
-    hills.add(new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { color: { value: new THREE.Color(color) } },
-      side: THREE.DoubleSide, transparent: true, depthWrite: false,
-      vertexShader: `attribute float fade;
-        varying float vFade;
-        void main() {
-          vFade = fade;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: `uniform vec3 color;
-        varying float vFade;
-        void main() {
-          gl_FragColor = vec4(color, smoothstep(0.0, 0.7, vFade) * 0.38);
-        }`,
-    })));
-  }
-  return hills;
-}
-
-function makeCloudLayer() {
+function makeHorizon() {
   const material = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift }, opacity: { value: config.background.cloudOpacity } },
+    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift } },
     side: THREE.BackSide,
-    transparent: true,
     depthWrite: false,
     vertexShader: `varying vec3 vDirection;
       void main() {
@@ -238,20 +131,59 @@ function makeCloudLayer() {
       }`,
     fragmentShader: `uniform float time;
       uniform float drift;
-      uniform float opacity;
       varying vec3 vDirection;
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+      }
+      float clouds(vec2 p) {
+        float n = noise(p) * 0.55;
+        n += noise(p * 2.03) * 0.27;
+        n += noise(p * 4.1) * 0.12;
+        n += noise(p * 8.2) * 0.06;
+        return n;
+      }
       void main() {
         vec3 d = normalize(vDirection);
-        float angle = atan(d.z, d.x) + time * drift;
-        float bands = sin(angle * 9.0 + sin(d.y * 11.0) * 2.0) +
-          0.5 * sin(angle * 17.0 - d.y * 14.0) + 0.3 * sin(angle * 29.0 + d.y * 20.0);
-        float cloud = smoothstep(0.55, 1.35, bands) * smoothstep(0.05, 0.25, d.y);
-        gl_FragColor = vec4(0.83, 0.52, 0.49, cloud * opacity);
+        float elevation = d.y - 0.015;
+        float sunAngle = length(d - normalize(vec3(21.0, 23.0, -298.0)));
+        float sunGlow = exp(-sunAngle * 7.5);
+        vec3 sky = mix(vec3(0.90, 0.31, 0.055), vec3(0.26, 0.13, 0.13),
+          smoothstep(0.0, 0.8, max(elevation, 0.0)));
+        sky += vec3(0.42, 0.20, 0.035) * sunGlow;
+        float angle = atan(d.z, d.x);
+        vec2 cloudUv = vec2(angle * 5.0 + time * drift, d.y * 7.0);
+        float cloud = clouds(cloudUv);
+        float coverage = smoothstep(0.40, 0.62, cloud) * smoothstep(0.06, 0.20, elevation);
+        vec3 cloudColor = mix(vec3(0.14, 0.085, 0.085), vec3(0.66, 0.27, 0.12), sunGlow);
+        sky = mix(sky, cloudColor, coverage * 0.82);
+        sky = mix(sky, vec3(1.0, 0.79, 0.43), 1.0 - smoothstep(0.018, 0.023, sunAngle));
+
+        float seaDepth = max(-elevation, 0.0);
+        vec2 seaUv = vec2(angle * 35.0, log(1.0 + seaDepth * 100.0) * 5.0);
+        float waveNoise = noise(seaUv * vec2(0.8, 0.45) + vec2(time * 0.035, -time * 0.15));
+        float waves = sin(seaUv.y * 2.8 + waveNoise * 3.5 - time * 0.6);
+        waves += 0.45 * sin(seaUv.y * 5.7 + seaUv.x * 0.7 + time * 0.4);
+        float crest = pow(clamp(waves * 0.34 + 0.45, 0.0, 1.0), 3.0)
+          * (0.3 + 0.7 * noise(seaUv * vec2(2.0, 1.2)));
+        float reflection = exp(-abs(angle - atan(-298.0, 21.0)) * 14.0);
+        vec3 sea = mix(vec3(0.09, 0.075, 0.07), vec3(0.30, 0.15, 0.08),
+          1.0 - smoothstep(0.0, 0.2, seaDepth));
+        sea += vec3(0.14, 0.10, 0.06) * crest;
+        sea += vec3(0.85, 0.42, 0.12) * reflection * (0.08 + crest * 0.8);
+        vec3 color = mix(sea, sky, smoothstep(-0.004, 0.004, elevation));
+        gl_FragColor = vec4(color, 1.0);
       }`,
   });
-  const clouds = new THREE.Mesh(new THREE.SphereGeometry(750, 48, 24), material);
-  clouds.name = 'moving-clouds';
-  return clouds;
+  const horizon = new THREE.Mesh(new THREE.SphereGeometry(750, 64, 32), material);
+  horizon.name = 'ocean-horizon';
+  horizon.renderOrder = -1;
+  return horizon;
 }
 
 function smoothstep(value) {
@@ -280,14 +212,18 @@ function surfaceHeight(distance, z, side) {
   return x + t <= 1 ? a + x * (b - a) + t * (c - a) : b * (1 - t) + c * (1 - x) + d * (x + t - 1);
 }
 
-function terrain(scene, side, zStart, zEnd, material, mesh) {
-  const vertices = [], uvs = [], indices = [], colors = [];
+function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false) {
+  const vertices = [], uvs = [], indices = [], colors = [], reliefs = [];
   const rows = CHUNK_LENGTH / 2, columns = 10;
   for (let i = 0; i <= rows; i++) {
     const z = zStart + (zEnd - zStart) * i / rows;
     for (let j = 0; j <= columns; j++) {
       const distance = 9 + j * (side < 0 ? 2.8 : 2);
-      vertices.push(roadCenter(z) + side * distance, hillHeight(distance, z, side), z);
+      const height = decorative
+        ? roadHeight(z) + (hillHeight(distance, z, -1) - roadHeight(z)) * 0.4
+        : hillHeight(distance, z, side);
+      vertices.push(roadCenter(z) + side * distance, height, z);
+      reliefs.push(side < 0 || decorative ? height - roadHeight(z) : 0);
       uvs.push(distance / 5, z / 5);
       const rock = side < 0 ? smoothstep((j - 1) / 3) : 0;
       const shade = 0.72 + 0.12 * Math.sin(z * 0.16 + j * 2.1) + 0.08 * Math.sin(z * 0.37 - j) -
@@ -308,11 +244,18 @@ function terrain(scene, side, zStart, zEnd, material, mesh) {
   }
   if (!mesh) {
     mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
-    mesh.name = side < 0 ? 'terrain-left' : 'terrain-right';
+    mesh.name = decorative ? 'scenic-right-hill' : side < 0 ? 'terrain-left' : 'terrain-right';
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
   updateGeometry(mesh.geometry, vertices, uvs, indices, colors);
+  const relief = mesh.geometry.getAttribute('relief');
+  if (relief) {
+    relief.array.set(reliefs);
+    relief.needsUpdate = true;
+  } else {
+    mesh.geometry.setAttribute('relief', new THREE.Float32BufferAttribute(reliefs, 1));
+  }
   return mesh;
 }
 
@@ -400,17 +343,15 @@ function makeStreetlight(z) {
 }
 
 export function createWorld(scene, { sky, asphalt, ground }) {
-  scene.fog = new THREE.FogExp2('#bf9290', 0.0042);
+  scene.fog = new THREE.FogExp2('#bd805d', 0.0042);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
   scene.backgroundRotation.y = 2.13;
   scene.backgroundIntensity = 0.04;
   scene.environment = sky;
   scene.environmentIntensity = 0.25;
-  const seaMaterial = makeSeaMaterial();
-  const hills = makeDistantHills();
-  const clouds = makeCloudLayer();
-  scene.add(hills, clouds);
+  const horizon = makeHorizon();
+  scene.add(horizon);
   const sunGlow = makeSunGlow();
   const lensFlare = makeLensFlare();
   scene.add(sunGlow, lensFlare);
@@ -435,6 +376,12 @@ export function createWorld(scene, { sky, asphalt, ground }) {
   const hillMaterial = dirt.clone();
   hillMaterial.vertexColors = true;
   hillMaterial.flatShading = true;
+  hillMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float relief;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed.y -= relief * smoothstep(75.0, 230.0, abs(cameraPosition.z - transformed.z));`);
+  };
   const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);
   const streetlightTemplate = makeStreetlight(0);
@@ -457,9 +404,7 @@ export function createWorld(scene, { sky, asphalt, ground }) {
     }));
     const bank = terrain(group, -1, zStart, zEnd, hillMaterial);
     const rightBank = terrain(group, 1, zStart, zEnd, hillMaterial);
-    const sea = new THREE.Mesh(seaGeometry(zStart, zEnd), seaMaterial);
-    sea.name = 'coastal-water';
-    group.add(sea);
+    const rightHill = terrain(group, 1, zStart, zEnd, hillMaterial, undefined, true);
     const palms = [];
     for (let i = 0; i < 4; i++) {
       const palm = palmTemplate.clone();
@@ -469,7 +414,7 @@ export function createWorld(scene, { sky, asphalt, ground }) {
     const lamp = streetlightTemplate.clone();
     group.add(lamp);
     scene.add(group);
-    const chunk = { group, strips, sea, palms, lamp,
+    const chunk = { group, strips, rightHill, palms, lamp,
       roads: [strips[0].mesh, strips[5].mesh, strips[6].mesh], banks: [bank, rightBank] };
     updateChunk(chunk, index);
     return chunk;
@@ -484,12 +429,14 @@ export function createWorld(scene, { sky, asphalt, ground }) {
     }
     terrain(chunk.group, -1, zStart, zEnd, hillMaterial, chunk.banks[0]);
     terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.banks[1]);
-    seaGeometry(zStart, zEnd, chunk.sea.geometry);
+    terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.rightHill, true);
     for (let i = 0; i < chunk.palms.length; i++) {
       const z = zEnd + 10 + i * 19;
       const distance = 16 + ((Math.abs(index * 4 + i) % 3) * 3);
       const palm = chunk.palms[i];
       palm.position.set(roadCenter(z) - distance, surfaceHeight(distance, z, -1), z);
+      palm.userData.baseHeight = palm.position.y;
+      palm.userData.relief = palm.position.y - roadHeight(z);
       palm.scale.y = 0.85 + (Math.abs(index + i) % 4) * 0.1;
       palm.rotation.y = (index + i) * 0.6;
     }
@@ -538,11 +485,14 @@ export function createWorld(scene, { sky, asphalt, ground }) {
     },
     update(x, y, z, time) {
       syncChunks(z);
-      seaMaterial.uniforms.time.value = time;
-      hills.position.set(x, roadHeight(z), z);
-      hills.rotation.y = Math.sin(z * config.background.hillParallax) * 0.1;
-      clouds.position.set(x, y, z);
-      clouds.material.uniforms.time.value = time;
+      horizon.position.set(x, y, z);
+      horizon.material.uniforms.time.value = time;
+      for (const chunk of chunks.values()) {
+        for (const palm of chunk.palms) {
+          const fade = smoothstep((Math.abs(z - palm.position.z) - 75) / 155);
+          palm.position.y = palm.userData.baseHeight - palm.userData.relief * fade;
+        }
+      }
       sunGlow.position.set(x + 21, y + 23, z - 298);
       sunlight.position.set(x + 7, y + 18, z - 100);
       sunlight.target.position.set(x, y, z);

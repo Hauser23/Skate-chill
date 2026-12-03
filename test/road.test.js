@@ -35,21 +35,19 @@ test('sun lens flare tracks the sun when visible and disappears behind the camer
   assert.equal(flare.material.uniforms.visibility.value, 0);
 });
 
-test('distant layers follow the player while nearby world chunks stay in place', () => {
+test('ocean horizon follows the player and animates while nearby chunks stay in place', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {
     sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
   });
-  const hills = scene.getObjectByName('distant-hills');
-  const clouds = scene.getObjectByName('moving-clouds');
-  const chunks = scene.children.filter((child) => child.isGroup && child !== hills);
+  const horizon = scene.getObjectByName('ocean-horizon');
+  const chunks = scene.children.filter((child) => child.name === 'road-chunk');
   world.update(0, 0, 8, 0);
-  const before = hills.rotation.y;
   world.update(20, 2, -10, 30);
-  assert.deepEqual(hills.position.toArray(), [20, roadHeight(-10), -10]);
-  assert.ok(Math.abs(hills.rotation.y - before) < 0.001);
-  assert.deepEqual(clouds.position.toArray(), [20, 2, -10]);
-  assert.equal(clouds.material.uniforms.time.value, 30);
+  assert.deepEqual(horizon.position.toArray(), [20, 2, -10]);
+  assert.equal(horizon.material.uniforms.time.value, 30);
+  assert.equal(scene.getObjectByName('distant-hills'), undefined);
+  assert.equal(scene.getObjectByName('coastal-water'), undefined);
   assert.ok(chunks.every((chunk) => chunk.position.length() === 0));
 });
 
@@ -67,7 +65,7 @@ test('road chunks remain rideable across boundaries and are recycled', () => {
   }
 });
 
-test('rocky hills and coastal banks join cleanly at chunk and water boundaries', () => {
+test('scenic right hills preserve the ground surface and join across chunks', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {
     sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
@@ -82,14 +80,17 @@ test('rocky hills and coastal banks join cleanly at chunk and water boundaries',
       else assert.ok(before < roadHeight(z) - 2);
     }
   }
-  for (const chunk of scene.children.filter((child) => child.name === 'road-chunk')) {
-    const bank = chunk.getObjectByName('terrain-right').geometry.getAttribute('position');
-    const sea = chunk.getObjectByName('coastal-water').geometry.getAttribute('position');
-    for (let row = 0; row <= CHUNK_LENGTH / 2; row++) {
-      const edge = row * 11 + 10, water = row * 2;
-      assert.ok(Math.abs(bank.getX(edge) - sea.getX(water)) < 0.001);
-      assert.ok(Math.abs(bank.getY(edge) - sea.getY(water)) < 0.001);
-      assert.ok(Math.abs(bank.getZ(edge) - sea.getZ(water)) < 0.001);
+  const chunks = scene.children.filter((child) => child.name === 'road-chunk');
+  for (const chunk of chunks) {
+    const next = chunks.find((other) => other.userData.index === chunk.userData.index + 1);
+    if (!next) continue;
+    const hill = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
+    const nextHill = next.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
+    for (let col = 0; col <= 10; col++) {
+      const last = CHUNK_LENGTH / 2 * 11 + col;
+      assert.ok(Math.abs(hill.getX(col) - nextHill.getX(last)) < 0.001);
+      assert.ok(Math.abs(hill.getY(col) - nextHill.getY(last)) < 0.001);
+      assert.ok(Math.abs(hill.getZ(col) - nextHill.getZ(last)) < 0.001);
     }
   }
 });
