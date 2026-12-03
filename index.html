@@ -42,10 +42,15 @@
         <output class="speed-number" aria-label="Velocidad en kilómetros por hora"><span id="speed">0</span><span class="speed-unit">km/h</span></output>
 
         <div class="touch-controls" aria-label="Controles táctiles">
-          <div class="touch-guide">TOCA UN LADO PARA GIRAR · DESLIZA ↑ ACELERAR ↓ FRENAR · DOBLE TOQUE SALTAR</div>
+          <div class="touch-steering">
+            <button type="button" data-action="left" aria-label="Girar a la izquierda">◀</button>
+            <button type="button" data-action="right" aria-label="Girar a la derecha">▶</button>
+          </div>
           <div class="touch-actions">
             <button type="button" data-action="reset" aria-label="Reiniciar">↺</button>
             <button type="button" data-action="manual">MANUAL</button>
+            <button type="button" data-action="brake">FRENAR</button>
+            <button type="button" data-action="boost">ACELERAR</button>
           </div>
         </div>
 
@@ -67,7 +72,7 @@
           <p class="welcome-eyebrow">SKATE CHILL · COSTA AL ATARDECER</p>
           <h1 id="welcome-title">La carretera<br /><em>es tuya.</em></h1>
           <p class="welcome-copy">Una tabla, el mar y el último sol del día. No hay prisa: solo sigue adelante.</p>
-          <p class="welcome-hint">En móvil, toca un lado para girar suavemente, desliza arriba o abajo para acelerar o frenar y da un doble toque para saltar.</p>
+          <p class="welcome-hint">En móvil, mantén los botones para girar, acelerar o frenar. También puedes tocar un lado, deslizar arriba o abajo y dar un doble toque para saltar.</p>
           <p class="welcome-music">Controla la música desde el reproductor de arriba.</p>
           <p id="welcome-video-status" class="welcome-music" role="status"></p>
           <button id="start" type="button" disabled>Cargando el paseo…</button>

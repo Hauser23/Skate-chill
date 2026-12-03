@@ -48,9 +48,9 @@ Para hacer un manual, suelta W y Shift y mantén M con suficiente velocidad. El 
 
 ### Móvil
 
-- Toca la mitad izquierda o derecha de la pantalla para hacer un giro corto. Repite el toque dejando un instante entre ellos para girar más; dos toques rápidos hacen un salto.
-- Desliza hacia arriba para acelerar o hacia abajo para frenar; la acción permanece activa hasta el siguiente deslizamiento.
-- Da un doble toque para saltar.
+- Mantén las flechas para girar y los botones **ACELERAR** o **FRENAR** para controlar la velocidad. Al soltarlos dejan de actuar.
+- También puedes tocar la mitad izquierda o derecha de la pantalla para hacer un giro corto. Repite el toque dejando un instante entre ellos para girar más; dos toques rápidos hacen un salto.
+- Desliza hacia arriba para acelerar o hacia abajo para frenar brevemente. Usa los botones para mantener estas acciones.
 - Usa los botones **MANUAL** y **↺** para hacer manual o reiniciar. El manual detiene la aceleración o frenado táctil.
 
 ## Música

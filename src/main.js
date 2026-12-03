@@ -191,7 +191,7 @@ async function startGame() {
     button.addEventListener('keydown', (event) => {
       if (!playing || !['Space', 'Enter'].includes(event.code)) return;
       event.preventDefault();
-      if (button.dataset.action === 'manual') gestures.stopDrive();
+      if (['manual', 'boost', 'brake'].includes(button.dataset.action)) gestures.stopDrive();
       controls.press(button.dataset.action, `button:${event.code}`);
       button.dataset.pressed = 'true';
     });
@@ -209,7 +209,7 @@ async function startGame() {
     button.addEventListener('pointerdown', (event) => {
       if (!playing || event.button !== 0 || pointers.has(event.pointerId)) return;
       event.preventDefault();
-      if (button.dataset.action === 'manual') gestures.stopDrive();
+      if (['manual', 'boost', 'brake'].includes(button.dataset.action)) gestures.stopDrive();
       button.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, button);
       button.dataset.pressed = 'true';

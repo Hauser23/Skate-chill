@@ -267,7 +267,7 @@ test('landing with a strong sideways turn loses speed', () => {
   assert.ok(sideways.speed < straight.speed * 0.8);
 });
 
-test('road boundaries prevent riding or jumping into the hills and sea', () => {
+test('road boundaries keep riders on the road without reducing speed', () => {
   for (const z of [8, -80, -4000]) {
     for (const side of [-1, 1]) {
       for (const airborne of [false, true]) {
@@ -283,7 +283,7 @@ test('road boundaries prevent riding or jumping into the hills and sea', () => {
         }
         player.step(1 / 120, idle);
         assert.ok(Math.abs(player.x - roadCenter(player.z)) <= config.road.rideLimit + 1e-9);
-        assert.ok(player.speed < config.physics.boostMaxSpeed);
+        assert.equal(player.speed, config.physics.boostMaxSpeed);
         if (airborne) assert.equal(player.grounded, false);
         for (let i = 0; i < 120; i++) {
           player.step(1 / 120, { ...idle, left: side < 0, right: side > 0 });

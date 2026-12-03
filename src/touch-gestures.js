@@ -5,6 +5,7 @@ export function createTouchGestures(controls, width) {
   let tapTimer = null;
   let steering = null;
   let steeringTimer = null;
+  let driveTimer = null;
 
   function clearPendingTap() {
     clearTimeout(tapTimer);
@@ -13,6 +14,8 @@ export function createTouchGestures(controls, width) {
   }
 
   function stopDrive() {
+    clearTimeout(driveTimer);
+    driveTimer = null;
     controls.release('boost', source);
     controls.release('brake', source);
   }
@@ -44,6 +47,7 @@ export function createTouchGestures(controls, width) {
       clearPendingTap();
       stopDrive();
       controls.press(dy < 0 ? 'boost' : 'brake', source);
+      driveTimer = setTimeout(stopDrive, 1000);
     } else if (Math.hypot(dx, dy) < 25 && duration < 450) {
       if (pendingTap && event.timeStamp - pendingTap.time <= 300 &&
           Math.hypot(event.clientX - pendingTap.x, event.clientY - pendingTap.y) < 80) {

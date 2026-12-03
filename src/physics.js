@@ -109,7 +109,6 @@ export class SkatePhysics {
     const offset = this.x - center;
     if (Math.abs(offset) > config.road.rideLimit) {
       this.x = center + Math.sign(offset) * config.road.rideLimit;
-      this.speed *= config.road.boundarySpeedFactor;
       const slope = (this.centerAt(this.z + 0.5) - this.centerAt(this.z - 0.5));
       this.heading = Math.atan(slope) + (dz > 0 ? Math.PI : 0);
       this.turn = 0;

@@ -102,7 +102,6 @@ export const config = {
   road: {
     descent: 0.16,
     rideLimit: 8.5,
-    boundarySpeedFactor: 0.8,
   },
   wind: {
     seaDirection: { x: -1, y: 0, z: 0.12 },
