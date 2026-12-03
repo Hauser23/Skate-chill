@@ -1,18 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createWind, addGrassWind, addCharacterWind, addHairWind, updateShirtWind } from '../src/wind.js';
+import { createWind, addCharacterWind, addHairWind, updateShirtWind } from '../src/wind.js';
 import { config } from '../src/config.js';
 
-test('grass, hair and clothing share the wind clock without losing the clothing shader', () => {
+test('hair and clothing share the wind clock without losing the clothing shader', () => {
   const wind = createWind();
-  const grass = new THREE.MeshStandardMaterial();
   const clothing = new THREE.MeshStandardMaterial();
   const shirt = new THREE.MeshStandardMaterial();
   const hair = new THREE.MeshStandardMaterial();
   const longHair = new THREE.MeshStandardMaterial();
   clothing.onBeforeCompile = (shader) => { shader.fragmentShader += '\nexistingPattern'; };
-  addGrassWind(grass, wind);
   addCharacterWind(clothing, wind, 'bottom');
   addCharacterWind(shirt, wind, 'top');
   addCharacterWind(hair, wind, 'hair');
@@ -23,7 +21,7 @@ test('grass, hair and clothing share the wind clock without losing the clothing 
     fragmentShader: '',
   });
 
-  const shaders = [grass, clothing, hair, shirt, longHair].map((material) => {
+  const shaders = [clothing, hair, shirt, longHair].map((material) => {
     const shader = makeShader();
     material.onBeforeCompile(shader);
     return shader;
@@ -31,15 +29,14 @@ test('grass, hair and clothing share the wind clock without losing the clothing 
 
   wind.time.value = 12;
   assert.ok(shaders.every((shader) => shader.uniforms.windTime.value === 12));
-  assert.match(shaders[0].vertexShader, /instanceMatrix/);
-  assert.match(shaders[1].fragmentShader, /existingPattern/);
-  assert.match(shaders[2].vertexShader, /windWeight/);
-  assert.equal(shaders[3].uniforms.shirtBend, wind.shirtBend);
-  assert.match(shaders[3].vertexShader, /shirtDirection/);
+  assert.match(shaders[0].fragmentShader, /existingPattern/);
+  assert.match(shaders[1].vertexShader, /windWeight/);
+  assert.equal(shaders[2].uniforms.shirtBend, wind.shirtBend);
+  assert.match(shaders[2].vertexShader, /shirtDirection/);
   assert.equal(shaders[0].uniforms.seaDirection, wind.seaDirection);
-  assert.equal(shaders[4].uniforms.hairBend, wind.hairBend);
-  assert.equal(shaders[4].uniforms.hairDirection, wind.hairDirection);
-  assert.match(shaders[4].vertexShader, /hairFlex/);
+  assert.equal(shaders[3].uniforms.hairBend, wind.hairBend);
+  assert.equal(shaders[3].uniforms.hairDirection, wind.hairDirection);
+  assert.match(shaders[3].vertexShader, /hairFlex/);
 });
 
 test('shirt bends with speed and follows changes with spring inertia', () => {

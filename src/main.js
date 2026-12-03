@@ -52,7 +52,7 @@ async function startGame() {
     map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
   const wind = createWind();
-  const world = createWorld(scene, { sky, asphalt, ground, wind });
+  const world = createWorld(scene, { sky, asphalt, ground });
   const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
   const skater = createSkater(person, board, wind);

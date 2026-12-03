@@ -94,38 +94,31 @@ test('rocky hills and coastal banks join cleanly at chunk and water boundaries',
   }
 });
 
-test('chunks reuse terrain, grass and road buffers over long journeys', () => {
+test('chunks reuse textured terrain and palms over long journeys without grass meshes', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {
     sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
   });
   const chunks = scene.children.filter((child) => child.name === 'road-chunk');
   const terrain = chunks.map((chunk) => chunk.getObjectByName('terrain-left').geometry);
-  const grass = chunks.map((chunk) => chunk.children.find((child) => child.isInstancedMesh));
-  const matrix = new THREE.Matrix4(), position = new THREE.Vector3();
+  const palms = chunks.map((chunk) => chunk.children.find((child) => child.isGroup));
   for (const z of [-80, -4000, -12000, 4000, 8]) {
     world.update(roadCenter(z), roadHeight(z), z, 0);
     const current = scene.children.filter((child) => child.name === 'road-chunk');
     assert.equal(current.length, chunks.length);
     assert.ok(current.every((chunk) => chunks.includes(chunk)));
     assert.ok(current.every((chunk) => terrain.includes(chunk.getObjectByName('terrain-left').geometry)));
-    assert.ok(current.every((chunk) => grass.includes(chunk.children.find((child) => child.isInstancedMesh))));
+    assert.ok(current.every((chunk) => palms.includes(chunk.children.find((child) => child.isGroup))));
+    assert.ok(current.every((chunk) => !chunk.children.some((child) => child.isInstancedMesh)));
   }
   const centerChunk = chunks.find((chunk) => chunk.userData.index === 0);
-  const patch = centerChunk.children.find((child) => child.isInstancedMesh);
-  assert.ok(patch.count >= 1500);
-  let left = 0;
-  for (let i = 0; i < patch.count; i++) {
-    patch.getMatrixAt(i, matrix);
-    position.setFromMatrixPosition(matrix);
-    if (position.x < roadCenter(position.z) - 9) left++;
+  const bank = centerChunk.getObjectByName('terrain-left');
+  assert.ok(bank.material.map);
+  const colors = bank.geometry.getAttribute('color');
+  let green = 0, earth = 0;
+  for (let i = 0; i < colors.count; i++) {
+    if (colors.getY(i) > colors.getX(i) * 1.4) green++;
+    if (colors.getX(i) > colors.getY(i)) earth++;
   }
-  assert.ok(left / patch.count > 0.75);
-  for (let i = 0; i < patch.count; i += 29) {
-    patch.getMatrixAt(i, matrix);
-    position.setFromMatrixPosition(matrix);
-    if (position.z >= CHUNK_LENGTH) continue;
-    const ground = world.sampleGround(position.x, position.z);
-    assert.ok(Math.abs(ground.height - position.y) < 0.06, `grass at ${position.z}`);
-  }
+  assert.ok(green > 0 && earth > 0);
 });

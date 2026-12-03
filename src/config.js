@@ -101,8 +101,6 @@ export const config = {
   wind: {
     seaDirection: { x: -1, y: 0, z: 0.12 },
     speedInfluence: 0.65,
-    grassBend: 0.24,
-    grassPerChunk: 1800,
     shirtDirectionResponse: 5,
     hairDirectionResponse: 3,
     hairBase: 0.065,

@@ -59,25 +59,6 @@ export function updateShirtWind(wind, dt, time, speed, direction) {
   }
 }
 
-export function addGrassWind(material, wind) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.windTime = wind.time;
-    shader.uniforms.seaDirection = wind.seaDirection;
-    shader.uniforms.grassBend = { value: config.wind.grassBend };
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <common>',
-      '#include <common>\nuniform float windTime;\nuniform vec3 seaDirection;\nuniform float grassBend;',
-    ).replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec2 location = instanceMatrix[3].xz;
-      float gust = 0.75 + 0.3 * sin(windTime * 1.6 + location.x * 0.16 + location.y * 0.12)
-                 + 0.15 * sin(windTime * 2.7 + location.y * 0.3);
-      float tip = clamp(position.y / 0.42, 0.0, 1.0);
-      transformed.x += dot(normalize(instanceMatrix[0].xyz), seaDirection) * gust * tip * tip * grassBend;
-      transformed.z += dot(normalize(instanceMatrix[2].xyz), seaDirection) * gust * tip * tip * grassBend;`);
-  };
-  material.customProgramCacheKey = () => 'grass-wind-v1';
-}
-
 export function addCharacterWind(material, wind, part) {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { addGrassWind } from './wind.js';
 import { config } from './config.js';
 import { CHUNK_LENGTH, chunkIndex, roadCenter, roadHeight } from './road.js';
 
@@ -293,7 +292,13 @@ function terrain(scene, side, zStart, zEnd, material, mesh) {
       const rock = side < 0 ? smoothstep((j - 1) / 3) : 0;
       const shade = 0.72 + 0.12 * Math.sin(z * 0.16 + j * 2.1) + 0.08 * Math.sin(z * 0.37 - j) -
         rock * 0.12 * (0.5 + 0.5 * Math.sin(j * 2.4 + z * 0.035));
-      colors.push(shade * (1 - rock * 0.12), shade * (0.92 - rock * 0.13), shade * (0.78 - rock * 0.12));
+      const patch = Math.sin(z * 0.055 + distance * 0.21) + 0.6 * Math.sin(z * 0.12 - distance * 0.13);
+      const vegetation = smoothstep((patch + 0.75) / 1.25) * smoothstep((distance - 9) / 5);
+      colors.push(
+        shade * THREE.MathUtils.lerp(1 - rock * 0.12, 0.16, vegetation),
+        shade * THREE.MathUtils.lerp(0.92 - rock * 0.13, 1.0, vegetation),
+        shade * THREE.MathUtils.lerp(0.78 - rock * 0.12, 0.13, vegetation),
+      );
       if (i < rows && j < columns) {
         const n = i * (columns + 1) + j;
         if (side < 0) indices.push(n, n + columns + 1, n + 1, n + 1, n + columns + 1, n + columns + 2);
@@ -311,74 +316,19 @@ function terrain(scene, side, zStart, zEnd, material, mesh) {
   return mesh;
 }
 
-function makeGrassResources(wind) {
-  const positions = [], colors = [], indices = [];
-  const baseColor = new THREE.Color('#8a8051');
-  const midColor = new THREE.Color('#bbc492');
-  const tipColor = new THREE.Color('#e0d7a4');
-  for (let blade = 0; blade < 6; blade++) {
-    const angle = blade * Math.PI * 2 / 6;
-    const rightX = Math.cos(angle), rightZ = Math.sin(angle);
-    const leanX = Math.sin(angle) * 0.045, leanZ = -Math.cos(angle) * 0.045;
-    const height = 0.32 + (blade % 3) * 0.055;
-    const n = positions.length / 3;
-    positions.push(
-      -rightX * 0.025, 0, -rightZ * 0.025, rightX * 0.025, 0, rightZ * 0.025,
-      leanX - rightX * 0.018, height * 0.55, leanZ - rightZ * 0.018,
-      leanX + rightX * 0.018, height * 0.55, leanZ + rightZ * 0.018,
-      leanX * 2.2, height, leanZ * 2.2,
-    );
-    for (const color of [baseColor, baseColor, midColor, midColor, tipColor]) colors.push(color.r, color.g, color.b);
-    indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2, n + 2, n + 3, n + 4);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  const grassMaterial = new THREE.MeshStandardMaterial({ color: '#ece6c6', vertexColors: true, roughness: 1, side: THREE.DoubleSide });
-  addGrassWind(grassMaterial, wind);
-  return { geometry, material: grassMaterial };
-}
-
-function addGrass(scene, index, resources, grass) {
-  if (!grass) {
-    grass = new THREE.InstancedMesh(resources.geometry, resources.material, config.wind.grassPerChunk);
-    scene.add(grass);
-  }
-  const dummy = new THREE.Object3D();
-  let state = (Math.imul(index, 2654435761) + 345) >>> 0;
-  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
-  let centerZ = 0, centerDistance = 0, side = 0;
-  for (let i = 0; i < grass.count; i++) {
-    if (i % 45 === 0) {
-      centerZ = index * CHUNK_LENGTH + rand() * CHUNK_LENGTH;
-      side = rand() < 0.85 ? -1 : 1;
-      centerDistance = 11 + rand() * (side < 0 ? 23 : 14);
-    }
-    const z = THREE.MathUtils.clamp(centerZ + (rand() - 0.5) * 9, index * CHUNK_LENGTH, (index + 1) * CHUNK_LENGTH);
-    const distance = THREE.MathUtils.clamp(centerDistance + (rand() - 0.5) * 5, 9.2, side < 0 ? 36.8 : 28.8);
-    const x = roadCenter(z) + side * distance;
-    dummy.position.set(x, surfaceHeight(distance, z, side), z);
-    dummy.rotation.set(0, rand() * Math.PI, (rand() - 0.5) * 0.3);
-    dummy.scale.setScalar(0.7 + rand() * 1.2);
-    dummy.updateMatrix();
-    grass.setMatrixAt(i, dummy.matrix);
-    const color = new THREE.Color().setHSL(0.12 + rand() * 0.08, 0.18 + rand() * 0.12, 0.53 + rand() * 0.22);
-    grass.setColorAt(i, color);
-  }
-  grass.instanceMatrix.needsUpdate = true;
-  grass.instanceColor.needsUpdate = true;
-  grass.computeBoundingSphere();
-  grass.boundingSphere.radius += config.wind.grassBend * 2;
-  return grass;
-}
-
 function makePalm(x, z, height, index) {
   const palm = new THREE.Group();
-  const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#584533', roughness: 1 });
-  const leafMaterial = new THREE.MeshStandardMaterial({ color: '#3e4840', roughness: 1, side: THREE.DoubleSide });
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.23, height, 7, 5), trunkMaterial);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#4d3e2f', roughness: 1, vertexColors: true });
+  const leafMaterial = new THREE.MeshStandardMaterial({ color: '#303b2b', roughness: 1, side: THREE.DoubleSide });
+  const trunkGeometry = new THREE.CylinderGeometry(0.09, 0.17, height, 8, 24);
+  const trunkPositions = trunkGeometry.getAttribute('position');
+  const bark = [];
+  for (let i = 0; i < trunkPositions.count; i++) {
+    const band = 0.75 + 0.2 * (0.5 + 0.5 * Math.sin(trunkPositions.getY(i) * 18));
+    bark.push(band, band * 0.93, band * 0.85);
+  }
+  trunkGeometry.setAttribute('color', new THREE.Float32BufferAttribute(bark, 3));
+  const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
   trunk.position.y = height / 2;
   trunk.rotation.z = 0.04;
   trunk.castShadow = true;
@@ -387,26 +337,28 @@ function makePalm(x, z, height, index) {
   crown.position.set(-height * 0.04, height, 0);
   palm.add(crown);
   const fronds = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 15; i++) {
     const vertices = [], indices = [];
-    for (let j = 0; j <= 10; j++) {
-      const t = j / 10;
-      const width = Math.sin(t * Math.PI) * 0.16;
-      const y = 0.35 * Math.sin(t * Math.PI) - t * t * 1.1;
-      vertices.push(-width, y, t * 3.2, width, y, t * 3.2);
-      if (j < 10) {
+    const length = i < 10 ? 3.3 : 2.45;
+    for (let j = 0; j <= 16; j++) {
+      const t = j / 16;
+      const width = (1 - t) * 0.045;
+      const y = 0.85 * Math.sin(t * Math.PI) - t * t * 1.25;
+      vertices.push(-width, y, t * length, width, y, t * length);
+      if (j < 16) {
         const n = j * 2;
         indices.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
       }
     }
-    for (let j = 1; j <= 7; j++) {
-      const t = j / 9;
-      const y = 0.35 * Math.sin(t * Math.PI) - t * t * 1.1;
-      const width = Math.sin(t * Math.PI) * 0.65;
+    for (let j = 1; j <= 20; j++) {
+      const t = j / 22;
+      const y = 0.85 * Math.sin(t * Math.PI) - t * t * 1.25;
+      const width = Math.sin(t * Math.PI) * (0.76 + 0.08 * Math.sin(j * 2.3 + i));
+      const drop = 0.15 + 0.4 * t;
       const first = vertices.length / 3;
       vertices.push(
-        0, y, t * 3.2, -width, y - 0.27, t * 3.2 + 0.32, 0, y, t * 3.2 + 0.28,
-        0, y, t * 3.2, 0, y, t * 3.2 + 0.28, width, y - 0.27, t * 3.2 + 0.32,
+        0, y, t * length, -width, y - drop, t * length + 0.22, 0, y, t * length + 0.14,
+        0, y, t * length, 0, y, t * length + 0.14, width, y - drop, t * length + 0.22,
       );
       indices.push(first, first + 1, first + 2, first + 3, first + 4, first + 5);
     }
@@ -414,7 +366,8 @@ function makePalm(x, z, height, index) {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
-    geometry.rotateY(i * Math.PI * 2 / 9 + index * 0.3);
+    geometry.rotateY(i * Math.PI * 2 / 10 + index * 0.3);
+    if (i >= 10) geometry.rotateX(-0.3);
     fronds.push(geometry);
   }
   const crownGeometry = mergeGeometries(fronds);
@@ -446,7 +399,7 @@ function makeStreetlight(z) {
   return pole;
 }
 
-export function createWorld(scene, { sky, asphalt, ground, wind }) {
+export function createWorld(scene, { sky, asphalt, ground }) {
   scene.fog = new THREE.FogExp2('#bf9290', 0.0042);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
@@ -482,8 +435,7 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
   const hillMaterial = dirt.clone();
   hillMaterial.vertexColors = true;
   hillMaterial.flatShading = true;
-  const grassResources = makeGrassResources(wind);
-  const palmTemplate = makePalm(0, 0, 8, 0);
+  const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);
   const streetlightTemplate = makeStreetlight(0);
   streetlightTemplate.position.set(0, 0, 0);
@@ -508,7 +460,6 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
     const sea = new THREE.Mesh(seaGeometry(zStart, zEnd), seaMaterial);
     sea.name = 'coastal-water';
     group.add(sea);
-    const grass = addGrass(group, index, grassResources);
     const palms = [];
     for (let i = 0; i < 4; i++) {
       const palm = palmTemplate.clone();
@@ -518,7 +469,7 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
     const lamp = streetlightTemplate.clone();
     group.add(lamp);
     scene.add(group);
-    const chunk = { group, strips, sea, grass, palms, lamp,
+    const chunk = { group, strips, sea, palms, lamp,
       roads: [strips[0].mesh, strips[5].mesh, strips[6].mesh], banks: [bank, rightBank] };
     updateChunk(chunk, index);
     return chunk;
@@ -534,7 +485,6 @@ export function createWorld(scene, { sky, asphalt, ground, wind }) {
     terrain(chunk.group, -1, zStart, zEnd, hillMaterial, chunk.banks[0]);
     terrain(chunk.group, 1, zStart, zEnd, hillMaterial, chunk.banks[1]);
     seaGeometry(zStart, zEnd, chunk.sea.geometry);
-    addGrass(chunk.group, index, grassResources, chunk.grass);
     for (let i = 0; i < chunk.palms.length; i++) {
       const z = zEnd + 10 + i * 19;
       const distance = 16 + ((Math.abs(index * 4 + i) % 3) * 3);
