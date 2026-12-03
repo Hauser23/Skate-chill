@@ -180,8 +180,7 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
   pants.skeleton.update();
   const rest = Array.from({ length: count }, (_, i) => pants.getVertexPosition(i, new THREE.Vector3()));
   const player = { charge: 0, charging: false, speed: 5, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
-  const cap = person.scene.getObjectByName('skater-cap');
-  assert.equal(cap.parent, person.scene.getObjectByName('head'));
+  assert.equal(person.scene.getObjectByName('skater-cap'), undefined);
   const feet = ['foot_l', 'foot_r'].map((name) => {
     const foot = person.scene.getObjectByName(name);
     const forward = new THREE.Vector3(0, 0, 1)
@@ -189,6 +188,23 @@ test('real skinned model keeps knees forward and avoids extreme clothing stretch
       .applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()).invert());
     return { foot, forward };
   });
+  for (const speed of [0, 5, config.physics.maxSpeed]) {
+    player.speed = speed;
+    for (let i = 0; i < 60; i++) skater.update(1 / 60, i / 60, player);
+    skater.root.updateMatrixWorld(true);
+    for (const [index, side] of ['l', 'r'].entries()) {
+      const hip = person.scene.getObjectByName(`thigh_${side}`).getWorldPosition(new THREE.Vector3());
+      const knee = person.scene.getObjectByName(`calf_${side}`).getWorldPosition(new THREE.Vector3());
+      const ankle = person.scene.getObjectByName(`calf_${side}`).localToWorld(new THREE.Vector3(0, config.character.calfLength, 0));
+      const bend = Math.PI - hip.clone().sub(knee).angleTo(ankle.clone().sub(knee));
+      assert.ok(bend < 0.4, `${side} leg should be nearly straight while cruising at ${speed}`);
+      const truck = index === 0 ? config.character.frontTruck : config.character.rearTruck;
+      const target = board.scene.localToWorld(new THREE.Vector3(truck, config.character.footHeight, 0));
+      assert.ok(feet[index].foot.getWorldPosition(new THREE.Vector3()).distanceTo(target) < 1e-6);
+      assert.ok(ankle.distanceTo(feet[index].foot.getWorldPosition(new THREE.Vector3())) < 0.055);
+    }
+  }
+  player.speed = 5;
   for (const pose of [
     { charging: false, charge: 0, pushTimer: 0, manual: 0, turn: 0, landing: 0, grounded: true, maxStretch: 3.2 },
     { charging: true, charge: config.physics.maxChargeTime, maxStretch: 4 },

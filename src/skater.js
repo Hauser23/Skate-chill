@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addCharacterWind } from './wind.js';
+import { addCharacterWind, updateShirtWind } from './wind.js';
 import { config } from './config.js';
 
 export function pushFootOffset(phase) {
@@ -43,29 +43,6 @@ function stabilizePantsSkin(pants) {
   skinWeight.needsUpdate = true;
 }
 
-function addCap(head, model) {
-  const hair = model.getObjectByName('short01');
-  if (!hair) throw new Error('Missing skater hair for cap placement');
-  const bounds = new THREE.Box3().setFromObject(hair);
-  const center = bounds.getCenter(new THREE.Vector3());
-  center.y = bounds.max.y - 0.045;
-  const cap = new THREE.Group();
-  head.add(cap);
-  cap.position.copy(head.worldToLocal(center));
-  cap.quaternion.copy(head.getWorldQuaternion(new THREE.Quaternion()).invert()
-    .multiply(model.getWorldQuaternion(new THREE.Quaternion())));
-  const scale = head.getWorldScale(new THREE.Vector3());
-  cap.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z);
-  const material = new THREE.MeshStandardMaterial({ color: '#202b26', roughness: 0.9 });
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), material);
-  crown.scale.set(0.095, 0.075, 0.108);
-  const brim = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), material);
-  brim.scale.set(0.09, 0.008, 0.07);
-  brim.position.set(0, 0, -0.105);
-  cap.add(crown, brim);
-  cap.name = 'skater-cap';
-}
-
 export function createSkater(person, board, wind) {
   const root = new THREE.Group();
   const manualPivot = new THREE.Group();
@@ -89,7 +66,26 @@ export function createSkater(person, board, wind) {
           shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {\n garmentPosition = position;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
               float looseFit = 1.0 - smoothstep(1.18, 1.48, position.y);
-              transformed.xz += position.xz * looseFit * 0.1;`);
+              float torso = 1.0 - smoothstep(0.20, 0.28, abs(position.x));
+              transformed.x += position.x * looseFit * torso * 0.08;
+              float shoulder = smoothstep(1.05, 1.30, position.y) *
+                (1.0 - smoothstep(0.30, 0.40, abs(position.x)));
+              transformed.x *= 1.0 - shoulder * 0.10;
+              transformed.z += min(position.z, 0.0) * looseFit * torso * 0.12;
+              float chest = smoothstep(1.10, 1.20, position.y) *
+                (1.0 - smoothstep(1.38, 1.46, position.y)) *
+                smoothstep(0.07, 0.14, position.z) * torso;
+              transformed.z = mix(transformed.z, 0.115, chest);
+              float arm = smoothstep(0.32, 0.38, abs(position.x));
+              float alongArm = clamp((abs(position.x) - 0.344) / 0.129, 0.0, 1.0);
+              vec2 armCenter = vec2(mix(1.144, 1.021, alongArm), mix(0.011, 0.194, alongArm));
+              transformed.yz = mix(transformed.yz, armCenter + (position.yz - armCenter) * 0.72, arm);`)
+            .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+              float chestNormal = smoothstep(1.10, 1.20, position.y) *
+                (1.0 - smoothstep(1.38, 1.46, position.y)) *
+                smoothstep(0.08, 0.14, position.z) *
+                (1.0 - smoothstep(0.20, 0.28, abs(position.x)));
+              objectNormal = normalize(mix(objectNormal, vec3(0.0, 0.0, 1.0), chestNormal * 0.8));`);
           shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {')
             .replace('#include <color_fragment>', `#include <color_fragment>
               float bareArm = smoothstep(0.315, 0.32, abs(garmentPosition.x));
@@ -165,8 +161,8 @@ export function createSkater(person, board, wind) {
   const modelRotation = new THREE.Quaternion(), partialRotation = new THREE.Quaternion();
   const headForward = new THREE.Vector3();
   const boardUp = new THREE.Vector3(0, 1, 0);
+  const shirtDirection = new THREE.Vector3();
   root.updateMatrixWorld(true);
-  if (model.getObjectByName('short01')) addCap(joints.head, model);
   const deckRotation = deck.getWorldQuaternion(new THREE.Quaternion()).invert();
   const footRotations = new Map([joints.leftFoot, joints.rightFoot].map((foot) => [
     foot, deckRotation.clone().multiply(foot.getWorldQuaternion(new THREE.Quaternion())),
@@ -267,8 +263,12 @@ export function createSkater(person, board, wind) {
         pose.joint.quaternion.copy(pose.quaternion);
       }
       mixer.update(dt);
+      joints.leftArm.position.y *= c.shoulderWidth;
+      joints.rightArm.position.y *= c.shoulderWidth;
+      shirtDirection.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(modelRotation)).normalize();
+      updateShirtWind(wind, dt, time, player.speed, shirtDirection);
       const charge = player.charging ? player.charge / config.physics.maxChargeTime : 0;
-      const speed = player.speed / config.physics.maxSpeed;
+      const speed = Math.min(player.speed / config.physics.maxSpeed, 1);
       const balance = Math.sin(time * c.swayFrequency) * (c.idleSway + speed * c.speedSway);
       const manual = player.manual;
       manualPivot.rotation.x = manual * (config.physics.manualPitch + Math.sin(time * c.manualSwayFrequency) * c.manualSway);
@@ -283,7 +283,7 @@ export function createSkater(person, board, wind) {
       const targetCrouch = takeoffTime > 0 ? 0 : player.grounded
         ? c.baseCrouch + speed * c.speedCrouch + (input.brake ? c.brakeCrouch : 0) +
           Math.abs(player.turn) * speed * c.turnCrouch + charge * c.chargeCrouch +
-          player.landing * c.landingCrouch + manual * c.manualCrouch + push * c.pushCrouch
+          player.landing * c.landingCrouch + manual * c.manualCrouch + push * (c.pushCrouch + speed * c.pushSpeedCrouch)
         : c.airCrouch;
       const response = takeoffTime > 0 ? c.takeoffResponse : c.poseResponse;
       crouch += (targetCrouch - crouch) * (1 - Math.exp(-response * dt));
