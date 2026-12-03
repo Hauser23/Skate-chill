@@ -118,7 +118,7 @@ function makeLensFlare() {
   return flare;
 }
 
-function makeHorizon(ocean) {
+function makeHorizon(ocean, mobile) {
   const material = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift },
       footage: { value: ocean }, sunOffset: { value: sunOffset } },
@@ -144,10 +144,12 @@ function makeHorizon(ocean) {
           mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
       }
       float clouds(vec2 p) {
+        ${mobile ? `float n = noise(p) * 0.67;
+        n += noise(p * 2.03) * 0.33;` : `
         float n = noise(p) * 0.55;
         n += noise(p * 2.03) * 0.27;
         n += noise(p * 4.1) * 0.12;
-        n += noise(p * 8.2) * 0.06;
+        n += noise(p * 8.2) * 0.06;`}
         return n;
       }
       void main() {
@@ -167,7 +169,7 @@ function makeHorizon(ocean) {
         float cloudBand = smoothstep(0.12, 0.16, d.y) * (1.0 - smoothstep(0.23, 0.30, d.y));
         float bandNoise = clouds(vec2(angle * 8.0 + time * drift, d.y * 11.0 + 0.3 * sin(angle * 11.0)));
         coverage = max(coverage, cloudBand * smoothstep(0.42, 0.60, bandNoise));
-        float cloudLight = clamp((clouds(cloudUv + vec2(0.0, 0.16)) - cloud) * 4.0, 0.0, 1.0);
+        float cloudLight = ${mobile ? 'smoothstep(0.4, 0.65, cloud)' : 'clamp((clouds(cloudUv + vec2(0.0, 0.16)) - cloud) * 4.0, 0.0, 1.0)'};
         float cloudRim = smoothstep(0.37, 0.46, cloud) * (1.0 - smoothstep(0.52, 0.63, cloud));
         vec3 cloudColor = mix(vec3(0.028, 0.022, 0.035), vec3(0.16, 0.055, 0.028), cloudLight);
         cloudColor += vec3(0.38, 0.095, 0.018) * (cloudRim * 0.65 + cloudLight * 0.35) * (0.25 + 0.75 * sunGlow);
@@ -175,7 +177,7 @@ function makeHorizon(ocean) {
         vec2 layerUv = vec2(angle * 7.0 - time * drift * 0.45, d.y * 13.0 + 1.8);
         float layer = clouds(layerUv);
         float layerMask = smoothstep(0.12, 0.21, d.y) * smoothstep(0.43, 0.61, layer);
-        float layerLight = clamp((clouds(layerUv + vec2(0.0, 0.13)) - layer) * 5.0, 0.0, 1.0);
+        float layerLight = ${mobile ? 'smoothstep(0.4, 0.65, layer)' : 'clamp((clouds(layerUv + vec2(0.0, 0.13)) - layer) * 5.0, 0.0, 1.0)'};
         float layerRim = smoothstep(0.42, 0.49, layer) * (1.0 - smoothstep(0.54, 0.62, layer));
         vec3 layerColor = mix(vec3(0.035, 0.024, 0.037), vec3(0.22, 0.065, 0.025), layerLight);
         layerColor += vec3(0.42, 0.11, 0.018) * layerRim * (0.35 + 0.65 * sunGlow);
@@ -190,8 +192,9 @@ function makeHorizon(ocean) {
   return horizon;
 }
 
-function makeOcean() {
-  const geometry = new THREE.PlaneGeometry(2000, 2000, 160, 160);
+function makeOcean(mobile) {
+  const detail = mobile ? 80 : 160;
+  const geometry = new THREE.PlaneGeometry(2000, 2000, detail, detail);
   geometry.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, sunDirection: { value: new THREE.Vector2(sunOffset.x, sunOffset.z).normalize() },
@@ -453,7 +456,7 @@ function makeStreetlight(z) {
   return pole;
 }
 
-export function createWorld(scene, { sky, asphalt, ground, ocean }) {
+export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false }) {
   scene.fog = new THREE.FogExp2('#bd805d', 0.0042);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
@@ -461,8 +464,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.backgroundIntensity = 0.04;
   scene.environment = sky;
   scene.environmentIntensity = 0.08;
-  const horizon = makeHorizon(ocean);
-  const oceanSurface = makeOcean();
+  const horizon = makeHorizon(ocean, mobile);
+  const oceanSurface = makeOcean(mobile);
   scene.add(horizon, oceanSurface);
   const sunGlow = makeSunGlow();
   const lensFlare = makeLensFlare();
@@ -470,7 +473,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.add(new THREE.HemisphereLight('#dfae9c', '#525064', 0.7));
   const sunlight = new THREE.DirectionalLight('#ffad63', 3.2);
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(2048, 2048);
+  sunlight.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   sunlight.shadow.camera.left = sunlight.shadow.camera.bottom = -50;
   sunlight.shadow.camera.right = sunlight.shadow.camera.top = 50;
   sunlight.shadow.camera.near = 1;
@@ -645,7 +648,18 @@ export function createWorld(scene, { sky, asphalt, ground, ocean }) {
       origin.set(x, roadHeight(z) + 100, z);
       raycaster.set(origin, down);
       const chunk = chunks.get(chunkIndex(z));
-      const hit = raycaster.intersectObjects(chunk.roads, false)[0] || raycaster.intersectObjects(chunk.banks, false)[0];
+      const segment = Math.floor(((chunk.group.userData.index + 1) * CHUNK_LENGTH - z) / CHUNK_LENGTH * segments);
+      const start = Math.max(0, segment - 1);
+      const end = Math.min(segments, segment + 2);
+      // Only nearby strip triangles can intersect a vertical ray; restore the full range before rendering.
+      for (const mesh of chunk.roads) mesh.geometry.setDrawRange(start * 6, (end - start) * 6);
+      let hit;
+      try {
+        hit = raycaster.intersectObjects(chunk.roads, false)[0];
+      } finally {
+        for (const mesh of chunk.roads) mesh.geometry.setDrawRange(0, Infinity);
+      }
+      hit ||= raycaster.intersectObjects(chunk.banks, false)[0];
       if (hit) return { height: hit.point.y, normal: hit.face.normal };
       return { height: roadHeight(z) - 0.025, normal: { x: 0, y: 1, z: 0 } };
     },

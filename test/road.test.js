@@ -19,6 +19,45 @@ test('procedural road stays continuous and changes along long distances', () => 
   assert.ok(roadHeight(-72) < roadHeight(8) - 10, 'the first stretch has a pronounced descent');
 });
 
+test('bounded road raycasts match full geometry across strips and chunk edges', () => {
+  const scene = new THREE.Scene();
+  const world = createWorld(scene, {
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(),
+  });
+  const raycaster = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  for (const z of [8, 0.001, 0, -0.001, -79.999, -80, -80.001, -4100.25]) {
+    for (const offset of [-8.4, -5.9, 0, 5.9, 8.4, 16]) {
+      const x = roadCenter(z) + offset;
+      const actual = world.sampleGround(x, z);
+      const chunk = scene.children.find((child) =>
+        child.name === 'road-chunk' && child.userData.index === Math.floor(z / CHUNK_LENGTH));
+      const roads = [chunk.children[0], chunk.children[5], chunk.children[6]];
+      const banks = chunk.children.filter((child) => child.name === 'collision-left' || child.name === 'collision-right');
+      raycaster.set(new THREE.Vector3(x, roadHeight(z) + 100, z), down);
+      const hit = raycaster.intersectObjects(roads, false)[0] || raycaster.intersectObjects(banks, false)[0];
+      assert.ok(hit, `missing reference hit at ${x}, ${z}`);
+      assert.ok(Math.abs(actual.height - hit.point.y) < 1e-9);
+      assert.ok(new THREE.Vector3(actual.normal.x, actual.normal.y, actual.normal.z).distanceTo(hit.face.normal) < 1e-9);
+      assert.ok(roads.every((road) => road.geometry.drawRange.count === Infinity));
+    }
+  }
+});
+
+test('mobile reduces shadow, ocean and cloud complexity without changing desktop quality', () => {
+  for (const [mobile, size] of [[true, 1024], [false, 2048]]) {
+    const scene = new THREE.Scene();
+    createWorld(scene, { sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), mobile });
+    const sunlight = scene.children.find((child) => child.isDirectionalLight);
+    assert.deepEqual(sunlight.shadow.mapSize.toArray(), [size, size]);
+    const ocean = scene.getObjectByName('ocean-surface');
+    assert.equal(ocean.geometry.getAttribute('position').count, mobile ? 81 * 81 : 161 * 161);
+    const sky = scene.getObjectByName('ocean-horizon').material.fragmentShader;
+    assert.equal(sky.includes('noise(p * 8.2)'), !mobile);
+    assert.equal(sky.includes('clouds(cloudUv +'), !mobile);
+  }
+});
+
 test('sun lens flare tracks the sun when visible and disappears behind the camera', () => {
   const scene = new THREE.Scene();
   const world = createWorld(scene, {

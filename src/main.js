@@ -14,6 +14,7 @@ import { createBoostEffects } from './boost-effects.js';
 import { createMusicPlayer } from './music.js';
 import { createInputState } from './controls.js';
 import { createTouchGestures } from './touch-gestures.js';
+import { createRenderQuality } from './render-quality.js';
 import './style.css';
 
 const container = document.querySelector('#game');
@@ -29,8 +30,10 @@ startGame().catch((cause) => {
 
 async function startGame() {
   const scene = new THREE.Scene();
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const mobile = window.matchMedia('(pointer: coarse)').matches;
+  const quality = createRenderQuality(mobile, window.devicePixelRatio);
+  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(quality.pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -74,7 +77,7 @@ async function startGame() {
     map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
   const wind = createWind();
-  const world = createWorld(scene, { sky, asphalt, ground, ocean });
+  const world = createWorld(scene, { sky, asphalt, ground, ocean, mobile });
   const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
   const skater = createSkater(person, board, wind);
@@ -85,8 +88,8 @@ async function startGame() {
   const camera = new THREE.PerspectiveCamera(cameraFov, window.innerWidth / window.innerHeight, 0.1, 1200);
   const boostEffects = createBoostEffects(scene);
   const composer = new EffectComposer(renderer);
-  composer.renderTarget1.samples = 4;
-  composer.renderTarget2.samples = 4;
+  composer.renderTarget1.samples = mobile ? 0 : 4;
+  composer.renderTarget2.samples = mobile ? 0 : 4;
   composer.addPass(new RenderPass(scene, camera));
   const planet = new ShaderPass({
     uniforms: {
@@ -151,7 +154,7 @@ async function startGame() {
         gl_FragColor = vec4(color, 1.0);
       }`,
   });
-  composer.addPass(crt);
+  if (!mobile) composer.addPass(crt);
   const cameraHeading = { value: 0 };
   const target = new THREE.Vector3();
   const cameraPosition = new THREE.Vector3();
@@ -245,6 +248,7 @@ async function startGame() {
   canvas.addEventListener('lostpointercapture', (event) => gestures.cancel(event));
   window.addEventListener('blur', clearControls);
   document.addEventListener('visibilitychange', () => {
+    quality.reset();
     if (document.hidden) clearControls();
   });
   startButton.addEventListener('click', () => {
@@ -326,6 +330,11 @@ async function startGame() {
     world.updateLensFlare(camera);
     speedLabel.textContent = String(Math.round(player.speed * 3.6));
     composer.render();
+    const pixelRatio = quality.sample(now);
+    if (pixelRatio !== null) {
+      renderer.setPixelRatio(pixelRatio);
+      composer.setPixelRatio(pixelRatio);
+    }
     if (firstFrame) {
       container.classList.add('ready');
       firstFrame = false;

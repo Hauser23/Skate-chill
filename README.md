@@ -30,6 +30,8 @@ npm run dev -- --host 0.0.0.0
 
 Abre en el teléfono la dirección de red que muestra Vite. El servidor será accesible para otros dispositivos de esa red.
 
+En pantallas táctiles, el juego reduce el costo de sombras, nubes y posprocesado, y ajusta automáticamente la resolución si baja la fluidez. Los 60 FPS dependen del dispositivo y del navegador.
+
 ## Controles
 
 ### Escritorio
@@ -78,7 +80,7 @@ npm test
 
 | Ruta | Contenido |
 | --- | --- |
-| `src/main.js` | Inicialización, bucle del juego y cámara |
+| `src/main.js`, `src/render-quality.js` | Inicialización, bucle del juego, cámara y calidad adaptable |
 | `src/config.js` | Parámetros de física, carretera, cámara, personaje y viento |
 | `src/physics.js`, `src/road.js` | Movimiento arcade y geometría de la carretera |
 | `src/world.js`, `src/skater.js`, `src/wind.js` | Paisaje, personaje y animación |
