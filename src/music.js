@@ -30,7 +30,7 @@ export function createMusicPlayer() {
   function showPlaybackState() {
     const playing = !audio.paused && !audio.ended;
     play.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
-    play.firstElementChild.textContent = playing ? 'Ⅱ' : '▶';
+    play.dataset.playing = String(playing);
   }
 
   function playAudio() {

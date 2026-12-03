@@ -56,6 +56,9 @@ h1 em { font-weight: 400; color: #ffe0ad; }
 .music-controls button:disabled { opacity: .4; cursor: default; }
 .music-controls button:focus-visible { outline: 2px solid #fff3df; outline-offset: 3px; }
 .music-controls .music-play { width: 34px; height: 34px; border-radius: 50%; background: #fff3df; color: #3b2425; font-size: 14px; }
+.music-play svg { width: 18px; height: 18px; display: block; fill: currentColor; }
+.music-play .pause-icon, .music-play[data-playing="true"] .play-icon { display: none; }
+.music-play[data-playing="true"] .pause-icon { display: block; }
 .music-next { width: 24px; height: 32px; font-size: 12px; }
 .music-add { width: 25px; height: 32px; font-size: 23px; }
 .speed-number { position: absolute; right: 3%; bottom: 17px; display: flex; align-items: baseline; gap: 5px; color: #fff3df; font: 700 20px/24px Arial, Helvetica, sans-serif; letter-spacing: .02em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 12px rgba(32, 13, 14, .7); }
