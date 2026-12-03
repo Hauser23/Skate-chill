@@ -122,18 +122,18 @@ export function createSkater(person, board, wind) {
                 (1.0 - smoothstep(0.30, 0.40, abs(position.x)));
               transformed.x *= 1.0 - shoulder * 0.10;
               transformed.z += min(position.z, 0.0) * looseFit * torso * 0.12;
-              float chest = smoothstep(1.10, 1.20, position.y) *
-                (1.0 - smoothstep(1.38, 1.46, position.y)) *
-                smoothstep(0.07, 0.14, position.z) * torso;
-              transformed.z = mix(transformed.z, 0.115, chest);
+              float chest = smoothstep(1.02, 1.10, position.y) *
+                (1.0 - smoothstep(1.37, 1.43, position.y)) *
+                smoothstep(0.06, 0.10, position.z) * torso;
+              transformed.z = mix(transformed.z, min(transformed.z, 0.095), chest);
               float arm = smoothstep(0.32, 0.38, abs(position.x));
               float alongArm = clamp((abs(position.x) - 0.344) / 0.129, 0.0, 1.0);
               vec2 armCenter = vec2(mix(1.144, 1.021, alongArm), mix(0.011, 0.194, alongArm));
               transformed.yz = mix(transformed.yz, armCenter + (position.yz - armCenter) * 0.72, arm);`)
             .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-              float chestNormal = smoothstep(1.10, 1.20, position.y) *
-                (1.0 - smoothstep(1.38, 1.46, position.y)) *
-                smoothstep(0.08, 0.14, position.z) *
+              float chestNormal = smoothstep(1.02, 1.10, position.y) *
+                (1.0 - smoothstep(1.37, 1.43, position.y)) *
+                smoothstep(0.06, 0.10, position.z) *
                 (1.0 - smoothstep(0.20, 0.28, abs(position.x)));
               objectNormal = normalize(mix(objectNormal, vec3(0.0, 0.0, 1.0), chestNormal * 0.8));`);
           shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 garmentPosition;\nvoid main() {')
