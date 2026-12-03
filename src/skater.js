@@ -219,7 +219,7 @@ export function createSkater(person, board, wind) {
     joint, position: joint.position.clone(), quaternion: joint.quaternion.clone(),
   }));
   const c = config.character;
-  let crouch = c.baseCrouch, lean = 0, pushStance = 0, boostPose = 0, airPose = 0, takeoffTime = 0, wasGrounded = true;
+  let crouch = c.baseCrouch, lean = 0, pushStance = 0, boostPose = 0, olliePose = 0, takeoffTime = 0, wasGrounded = true;
   const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
   const from = new THREE.Vector3(), to = new THREE.Vector3();
   const footTarget = new THREE.Vector3(), footPosition = new THREE.Vector3(), ankleOffset = new THREE.Vector3();
@@ -347,7 +347,7 @@ export function createSkater(person, board, wind) {
       pushStance += (pushTarget - pushStance) * (1 - Math.exp(-c.pushStanceResponse * dt));
       const boostTarget = input.boost && player.grounded && !input.brake && !player.charging && player.pushTimer === 0 ? 1 : 0;
       boostPose += (boostTarget - boostPose) * (1 - Math.exp(-c.poseResponse * dt));
-      airPose += ((player.grounded ? 0 : 1) - airPose) * (1 - Math.exp(-c.poseResponse * dt));
+      olliePose += ((player.charging || !player.grounded ? 1 : 0) - olliePose) * (1 - Math.exp(-c.poseResponse * dt));
       model.rotation.y = THREE.MathUtils.lerp(c.rideYaw, c.pushYaw, pushStance);
       if (wasGrounded && !player.grounded && player.verticalSpeed > 0) takeoffTime = c.takeoffStretchTime;
       wasGrounded = player.grounded;
@@ -376,7 +376,7 @@ export function createSkater(person, board, wind) {
       const torsoYaw = THREE.MathUtils.lerp(c.rideTorsoYaw, c.pushTorsoYaw, pushStance);
       turnTorso(joints.lowerSpine, torsoYaw * 0.5);
       turnTorso(joints.spine, torsoYaw * 0.5);
-      lookForward(Math.max(airPose * c.airHeadDip, boostPose * c.boostHeadDip));
+      lookForward(Math.max(olliePose * c.ollieHeadDip, boostPose * c.boostHeadDip));
       model.updateWorldMatrix(true, true);
       if (manual > 0) {
         balanceArm(joints.leftArm, joints.leftElbow, 1, manual * c.manualArmBalance);

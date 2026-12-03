@@ -255,6 +255,7 @@ async function startGame() {
     });
     playing = true;
     clearControls();
+    player.setStartSpeed();
     document.body.classList.add('playing');
     document.querySelector('#welcome').hidden = true;
     startButton.blur();
@@ -278,7 +279,7 @@ async function startGame() {
     cameraHeading.value += angleDelta * (instant ? 1 : 1 - Math.exp(-c.directionResponse * dt));
     const groundHeight = sampleGround(player.x, player.z).height;
     const jumpHeight = Math.max(0, player.y - groundHeight - config.physics.boardHeight);
-    const forwardLead = player.speed / c.followResponse;
+    const forwardLead = instant ? 0 : player.speed / c.followResponse;
     const slope = (-player.normal.x * Math.sin(player.heading) - player.normal.z * Math.cos(player.heading)) /
       Math.max(player.normal.y, config.physics.minGroundNormalY);
     cameraPosition.set(

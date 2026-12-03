@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Abre la dirección que muestra Vite. El menú presenta un paseo en movimiento; pulsa **Empezar el paseo** para tomar el control.
+Abre la dirección que muestra Vite. El menú presenta un paseo en movimiento; pulsa **Empezar el paseo** para tomar el control. El paseo comienza a 90 km/h y el reinicio recupera esa velocidad.
 
 Para probar desde un móvil conectado a la misma red:
 

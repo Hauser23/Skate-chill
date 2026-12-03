@@ -2,6 +2,7 @@
 export const config = {
   physics: {
     gravity: 18,
+    startSpeed: 90 / 3.6,
     maxSpeed: 60 / 3.6,
     boostMaxSpeed: 120 / 3.6,
     boostAcceleration: 6,
@@ -21,8 +22,8 @@ export const config = {
     minSteeringFactor: 0.15,
     airSteeringFactor: 0.45,
     maxChargeTime: 0.9,
-    minOllieSpeed: 3.8,
-    maxOllieSpeed: 5.8,
+    minOllieSpeed: 3,
+    maxOllieSpeed: 4.2,
     landingDamping: 0.18,
     hardLandingThreshold: 0.3,
     hardLandingSpeedFactor: 0.65,
@@ -68,7 +69,7 @@ export const config = {
     spineCharge: 0.13,
     spineManual: 0.08,
     headLookForward: 0.8,
-    airHeadDip: 0.2,
+    ollieHeadDip: 0.5,
     boostHeadDip: 0.2,
     armRest: 0.1,
     armSpeed: 0.1,

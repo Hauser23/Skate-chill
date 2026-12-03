@@ -10,20 +10,45 @@ function advance(player, seconds, input = idle) {
   for (let t = 0; t < seconds; t += 1 / 120) player.step(1 / 120, input);
 }
 
-test('push is capped, braking slows down, and reset restores the start', () => {
+function fromRest(sampleGround = flat) {
+  const player = new SkatePhysics(sampleGround);
+  player.speed = 0;
+  player.cruising = false;
+  return player;
+}
+
+test('the game starts and resets at 90 km/h without relocating the menu ride', () => {
   const player = new SkatePhysics(flat);
+  assert.equal(player.speed * 3.6, 90);
+  assert.equal(player.cruising, true);
+  advance(player, 1);
+  assert.equal(player.speed * 3.6, 90);
+  const position = player.z;
+  player.speed = 3;
+  player.cruising = false;
+  player.setStartSpeed();
+  assert.equal(player.speed * 3.6, 90);
+  assert.equal(player.cruising, true);
+  assert.equal(player.z, position);
+  player.reset();
+  assert.equal(player.speed * 3.6, 90);
+  assert.equal(player.z, 8);
+});
+
+test('push is capped, braking slows down, and reset restores the start', () => {
+  const player = fromRest();
   advance(player, 10, { ...idle, push: true });
   assert.ok(player.speed > 0 && player.speed <= config.physics.maxSpeed);
   const speed = player.speed;
   advance(player, 1, { ...idle, brake: true });
   assert.ok(player.speed < speed);
   player.reset();
-  assert.equal(player.speed, 0);
+  assert.equal(player.speed, config.physics.startSpeed);
   assert.equal(player.z, 8);
 });
 
 test('a push accelerates at foot contact and completes after releasing W', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   advance(player, config.physics.pushInterval * config.physics.pushContactPhase * 0.8, { ...idle, push: true });
   assert.equal(player.speed, 0);
   assert.ok(player.pushTimer > 0);
@@ -36,7 +61,7 @@ test('a push accelerates at foot contact and completes after releasing W', () =>
 });
 
 test('two pushes from rest reach 50 km/h on flat ground', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   let contacts = 0;
   let wasApplied = false;
   for (let i = 0; i < 240 && contacts < 2; i++) {
@@ -49,7 +74,7 @@ test('two pushes from rest reach 50 km/h on flat ground', () => {
 });
 
 test('at 60 km/h the push finishes and cruising continues until braking to a stop', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   advance(player, 4, { ...idle, push: true });
   assert.equal(Math.round(player.speed * 3.6), 60);
   assert.equal(player.pushTimer, 0);
@@ -73,7 +98,7 @@ test('at 60 km/h the push finishes and cruising continues until braking to a sto
 });
 
 test('downhill reaching the speed limit also ends repeated pushing', () => {
-  const player = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: -0.2 } }));
+  const player = fromRest(() => ({ height: 0, normal: { x: 0, y: 1, z: -0.2 } }));
   player.speed = config.physics.maxSpeed - 0.01;
   advance(player, 1, { ...idle, push: true });
   assert.equal(player.cruising, true);
@@ -96,8 +121,8 @@ test('boost reaches 120 km/h and coasts without restarting pushes after release'
   assert.equal(player.speed, 0);
   assert.equal(player.cruising, false);
   player.reset();
-  assert.equal(player.speed, 0);
-  assert.equal(player.cruising, false);
+  assert.equal(player.speed, config.physics.startSpeed);
+  assert.equal(player.cruising, true);
 });
 
 test('boost does not accelerate while charging or airborne and exits manual', () => {
@@ -125,11 +150,11 @@ test('releasing boost above 60 does not snap speed down or gain speed downhill',
   advance(player, 1);
   assert.equal(player.speed, speed);
   player.reset();
-  assert.equal(player.speed, 0);
+  assert.equal(player.speed, config.physics.startSpeed);
 });
 
 test('braking before foot contact cancels that push impulse', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   advance(player, 0.1, { ...idle, push: true });
   advance(player, 0.4, { ...idle, brake: true });
   advance(player, 0.5);
@@ -137,7 +162,7 @@ test('braking before foot contact cancels that push impulse', () => {
 });
 
 test('manual requires speed and settles when released, braking or jumping', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   advance(player, 0.5, { ...idle, manual: true });
   assert.equal(player.manual, 0);
   player.speed = 6;
@@ -162,7 +187,7 @@ test('manual requires speed and settles when released, braking or jumping', () =
 });
 
 test('pushing exits manual before starting a foot push', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   player.speed = 6;
   advance(player, 1, { ...idle, manual: true });
   advance(player, 0.1, { ...idle, push: true });
@@ -172,14 +197,15 @@ test('pushing exits manual before starting a foot push', () => {
 });
 
 test('jumping cancels a push before contact', () => {
-  const player = new SkatePhysics(flat);
+  const player = fromRest();
   advance(player, 0.1, { ...idle, push: true });
   player.startCharge();
   advance(player, 0.4, { ...idle, push: true });
   assert.equal(player.speed, 0);
   assert.equal(player.pushTimer, 0);
   player.releaseCharge();
-  advance(player, 0.4, { ...idle, push: true });
+  advance(player, 0.2, { ...idle, push: true });
+  assert.equal(player.grounded, false);
   assert.equal(player.speed, 0);
   assert.equal(player.pushTimer, 0);
 });
@@ -213,8 +239,8 @@ test('ollie height remains modest while charging still produces a higher jump', 
   }
   const short = jumpHeight(0);
   const charged = jumpHeight(config.physics.maxChargeTime);
-  assert.ok(short > 0.25 && short < 0.5, `short jump reached ${short}m`);
-  assert.ok(charged > short && charged < 1, `charged jump reached ${charged}m`);
+  assert.ok(short > 0.15 && short < 0.3, `short jump reached ${short}m`);
+  assert.ok(charged > short && charged < 0.5, `charged jump reached ${charged}m`);
 });
 
 test('downhill accelerates while uphill loses speed', () => {

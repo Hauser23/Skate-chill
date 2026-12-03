@@ -189,7 +189,7 @@ test('boost smoothly lowers and leans the rider while keeping both feet on the b
   assert.ok(Math.abs(body.position.y - ridingHeight) < 0.001);
 });
 
-test('head tilts down in the air and while boosting, then recovers', () => {
+test('head tilts forward during ollie charge, in the air and while boosting, then recovers', () => {
   const person = makePerson();
   const skater = createSkater(person, { scene: new THREE.Group() }, createWind());
   const player = { charge: 0, charging: false, speed: 10, turn: 0, landing: 0, grounded: true, verticalSpeed: 0, pushTimer: 0, manual: 0 };
@@ -205,10 +205,16 @@ test('head tilts down in the air and while boosting, then recovers', () => {
   const riding = advance();
   const boosting = advance({ boost: true });
   assert.ok(boosting < riding - 0.08, `head should look down while boosting: ${boosting} vs ${riding}`);
+  player.charging = true;
+  player.charge = config.physics.maxChargeTime;
+  const charging = advance();
+  assert.ok(charging < riding - 0.25, `head should tilt forward while charging: ${charging} vs ${riding}`);
+  player.charging = false;
+  player.charge = 0;
   player.grounded = false;
   player.verticalSpeed = 4;
   const airborne = advance();
-  assert.ok(airborne < riding - 0.08, `head should look down in the air: ${airborne} vs ${riding}`);
+  assert.ok(airborne < riding - 0.25, `head should tilt forward in the air: ${airborne} vs ${riding}`);
   player.grounded = true;
   player.verticalSpeed = 0;
   assert.ok(Math.abs(advance() - riding) < 0.01);

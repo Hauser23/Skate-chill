@@ -15,7 +15,6 @@ export class SkatePhysics {
     this.x = 0;
     this.z = 8;
     this.y = this.sampleGround(this.x, this.z).height + p.boardHeight;
-    this.speed = 0;
     this.verticalSpeed = 0;
     this.heading = 0;
     this.turn = 0;
@@ -24,10 +23,15 @@ export class SkatePhysics {
     this.grounded = true;
     this.pushTimer = 0;
     this.pushApplied = false;
-    this.cruising = false;
+    this.setStartSpeed();
     this.manual = 0;
     this.landing = 0;
     this.normal = { x: 0, y: 1, z: 0 };
+  }
+
+  setStartSpeed() {
+    this.speed = p.startSpeed;
+    this.cruising = this.speed >= p.maxSpeed;
   }
 
   startCharge() {
