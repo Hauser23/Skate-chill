@@ -37,6 +37,17 @@ async function startGame() {
   container.appendChild(renderer.domElement);
 
   const assetUrl = (file) => new URL(`assets/${file}`, document.baseURI).href;
+  const oceanVideo = document.createElement('video');
+  oceanVideo.muted = true;
+  oceanVideo.loop = true;
+  oceanVideo.playsInline = true;
+  oceanVideo.preload = 'auto';
+  oceanVideo.src = assetUrl('ocean-sunset.mp4');
+  const oceanReady = new Promise((resolve, reject) => {
+    oceanVideo.addEventListener('loadeddata', resolve, { once: true });
+    oceanVideo.addEventListener('error', () => reject(new Error('No se pudo cargar el video local del océano.')), { once: true });
+  });
+  oceanVideo.load();
   const gltfLoader = new GLTFLoader();
   const textureLoader = new THREE.TextureLoader();
   const [sky, asphalt, ground, person, board] = await Promise.all([
@@ -45,14 +56,19 @@ async function startGame() {
     textureLoader.loadAsync(assetUrl('dry-ground.jpg')),
     gltfLoader.loadAsync(assetUrl('person.glb')),
     gltfLoader.loadAsync(assetUrl('skateboard.glb')),
+    oceanReady,
   ]);
+  await oceanVideo.play();
+  const ocean = new THREE.VideoTexture(oceanVideo);
+  ocean.colorSpace = THREE.SRGBColorSpace;
+  ocean.wrapS = THREE.MirroredRepeatWrapping;
   for (const map of [asphalt, ground]) {
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
   const wind = createWind();
-  const world = createWorld(scene, { sky, asphalt, ground });
+  const world = createWorld(scene, { sky, asphalt, ground, ocean });
   const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
   const skater = createSkater(person, board, wind);

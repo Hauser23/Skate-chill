@@ -37,8 +37,9 @@ test('sun lens flare tracks the sun when visible and disappears behind the camer
 
 test('ocean horizon follows the player and animates while nearby chunks stay in place', () => {
   const scene = new THREE.Scene();
+  const ocean = new THREE.Texture();
   const world = createWorld(scene, {
-    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), wind: createWind(),
+    sky: new THREE.Texture(), asphalt: new THREE.Texture(), ground: new THREE.Texture(), ocean,
   });
   const horizon = scene.getObjectByName('ocean-horizon');
   const chunks = scene.children.filter((child) => child.name === 'road-chunk');
@@ -46,6 +47,7 @@ test('ocean horizon follows the player and animates while nearby chunks stay in 
   world.update(20, 2, -10, 30);
   assert.deepEqual(horizon.position.toArray(), [20, 2, -10]);
   assert.equal(horizon.material.uniforms.time.value, 30);
+  assert.equal(horizon.material.uniforms.footage.value, ocean);
   assert.equal(scene.getObjectByName('distant-hills'), undefined);
   assert.equal(scene.getObjectByName('coastal-water'), undefined);
   assert.ok(chunks.every((chunk) => chunk.position.length() === 0));
@@ -82,6 +84,11 @@ test('scenic right hills preserve the ground surface and join across chunks', ()
   }
   const chunks = scene.children.filter((child) => child.name === 'road-chunk');
   for (const chunk of chunks) {
+    const bank = chunk.getObjectByName('terrain-right').geometry.getAttribute('position');
+    const scenic = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');
+    const row = 10 * 11;
+    assert.ok(scenic.getY(row + 10) > bank.getY(row + 10));
+    assert.ok(scenic.getY(row + 10) - scenic.getY(row) < 5);
     const next = chunks.find((other) => other.userData.index === chunk.userData.index + 1);
     if (!next) continue;
     const hill = chunk.getObjectByName('scenic-right-hill').geometry.getAttribute('position');

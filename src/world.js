@@ -62,9 +62,8 @@ function makeSunGlow() {
       }`,
     fragmentShader: `varying vec2 vUv;
       void main() {
-        float halo = exp(-length(vUv) * 9.0) * 0.28;
-        float streak = exp(-abs(vUv.y) * 80.0 - abs(vUv.x) * 9.0) * 0.12;
-        gl_FragColor = vec4(1.0, 0.58, 0.22, halo + streak);
+        float halo = exp(-length(vUv) * 6.0) * 0.38;
+        gl_FragColor = vec4(1.0, 0.58, 0.22, halo);
       }`,
   }));
   glow.frustumCulled = false;
@@ -101,15 +100,13 @@ function makeLensFlare() {
         vec2 s = vec2(sun.x * aspect, sun.y);
         vec2 delta = p - s;
         float radius = length(delta);
-        float angle = atan(delta.y, delta.x);
-        float halo = glow(p, s, 0.16) * 0.18;
-        float streak = exp(-abs(delta.y) * 115.0 - abs(delta.x) * 2.7) * 0.30;
-        float rays = pow(abs(cos(angle * 4.0)), 32.0) * exp(-radius * 8.0) * 0.30;
+        float halo = glow(p, s, 0.26) * 0.24;
+        float ring = exp(-pow((radius - 0.14) * 50.0, 2.0)) * 0.035;
         float ghosts = hexGhost(p, s * 0.55, 0.055) * 0.020
           + hexGhost(p, s * -0.12, 0.085) * 0.020
           + hexGhost(p, s * -0.50, 0.075) * 0.017
           + hexGhost(p, s * -0.85, 0.06) * 0.014;
-        vec3 color = vec3(1.0, 0.58, 0.21) * (halo + streak + rays + ghosts);
+        vec3 color = vec3(1.0, 0.58, 0.21) * (halo + ring + ghosts);
         gl_FragColor = vec4(color, visibility);
       }`,
   }));
@@ -119,9 +116,9 @@ function makeLensFlare() {
   return flare;
 }
 
-function makeHorizon() {
+function makeHorizon(ocean) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift } },
+    uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift }, footage: { value: ocean } },
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 vDirection;
@@ -131,6 +128,7 @@ function makeHorizon() {
       }`,
     fragmentShader: `uniform float time;
       uniform float drift;
+      uniform sampler2D footage;
       varying vec3 vDirection;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -153,29 +151,20 @@ function makeHorizon() {
         float elevation = d.y - 0.015;
         float sunAngle = length(d - normalize(vec3(21.0, 23.0, -298.0)));
         float sunGlow = exp(-sunAngle * 7.5);
-        vec3 sky = mix(vec3(0.90, 0.31, 0.055), vec3(0.26, 0.13, 0.13),
-          smoothstep(0.0, 0.8, max(elevation, 0.0)));
-        sky += vec3(0.42, 0.20, 0.035) * sunGlow;
         float angle = atan(d.z, d.x);
+        vec2 videoUv = vec2(0.5 + (angle + 1.50) * 0.55,
+          clamp(0.30 + elevation * 1.4, 0.04, 0.70));
+        vec3 video = pow(texture2D(footage, videoUv).rgb, vec3(2.2));
+        vec3 sky = video;
+        sky += vec3(0.24, 0.09, 0.01) * sunGlow;
         vec2 cloudUv = vec2(angle * 5.0 + time * drift, d.y * 7.0);
         float cloud = clouds(cloudUv);
-        float coverage = smoothstep(0.40, 0.62, cloud) * smoothstep(0.06, 0.20, elevation);
-        vec3 cloudColor = mix(vec3(0.14, 0.085, 0.085), vec3(0.66, 0.27, 0.12), sunGlow);
-        sky = mix(sky, cloudColor, coverage * 0.82);
+        float coverage = smoothstep(0.39, 0.60, cloud) * smoothstep(0.045, 0.16, elevation);
+        vec3 cloudColor = mix(vec3(0.065, 0.025, 0.018), vec3(0.38, 0.12, 0.025), sunGlow);
+        sky = mix(sky, cloudColor, coverage * 0.9);
         sky = mix(sky, vec3(1.0, 0.79, 0.43), 1.0 - smoothstep(0.018, 0.023, sunAngle));
-
-        float seaDepth = max(-elevation, 0.0);
-        vec2 seaUv = vec2(angle * 35.0, log(1.0 + seaDepth * 100.0) * 5.0);
-        float waveNoise = noise(seaUv * vec2(0.8, 0.45) + vec2(time * 0.035, -time * 0.15));
-        float waves = sin(seaUv.y * 2.8 + waveNoise * 3.5 - time * 0.6);
-        waves += 0.45 * sin(seaUv.y * 5.7 + seaUv.x * 0.7 + time * 0.4);
-        float crest = pow(clamp(waves * 0.34 + 0.45, 0.0, 1.0), 3.0)
-          * (0.3 + 0.7 * noise(seaUv * vec2(2.0, 1.2)));
-        float reflection = exp(-abs(angle - atan(-298.0, 21.0)) * 14.0);
-        vec3 sea = mix(vec3(0.09, 0.075, 0.07), vec3(0.30, 0.15, 0.08),
-          1.0 - smoothstep(0.0, 0.2, seaDepth));
-        sea += vec3(0.14, 0.10, 0.06) * crest;
-        sea += vec3(0.85, 0.42, 0.12) * reflection * (0.08 + crest * 0.8);
+        float haze = 1.0 - smoothstep(0.0, 0.06, max(-elevation, 0.0));
+        vec3 sea = mix(video, vec3(0.38, 0.16, 0.065), haze * 0.40);
         vec3 color = mix(sea, sky, smoothstep(-0.004, 0.004, elevation));
         gl_FragColor = vec4(color, 1.0);
       }`,
@@ -220,7 +209,7 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false) 
     for (let j = 0; j <= columns; j++) {
       const distance = 9 + j * (side < 0 ? 2.8 : 2);
       const height = decorative
-        ? roadHeight(z) + (hillHeight(distance, z, -1) - roadHeight(z)) * 0.4
+        ? roadHeight(z) + (hillHeight(distance, z, -1) - roadHeight(z)) * 0.18
         : hillHeight(distance, z, side);
       vertices.push(roadCenter(z) + side * distance, height, z);
       reliefs.push(side < 0 || decorative ? height - roadHeight(z) : 0);
@@ -342,7 +331,7 @@ function makeStreetlight(z) {
   return pole;
 }
 
-export function createWorld(scene, { sky, asphalt, ground }) {
+export function createWorld(scene, { sky, asphalt, ground, ocean }) {
   scene.fog = new THREE.FogExp2('#bd805d', 0.0042);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
@@ -350,7 +339,7 @@ export function createWorld(scene, { sky, asphalt, ground }) {
   scene.backgroundIntensity = 0.04;
   scene.environment = sky;
   scene.environmentIntensity = 0.25;
-  const horizon = makeHorizon();
+  const horizon = makeHorizon(ocean);
   scene.add(horizon);
   const sunGlow = makeSunGlow();
   const lensFlare = makeLensFlare();

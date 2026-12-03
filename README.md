@@ -31,3 +31,4 @@ Los siguientes recursos se distribuyen bajo [CC0](https://creativecommons.org/pu
 
 - [Victoria Sunset](https://polyhaven.com/a/victoria_sunset), [Asphalt 06](https://polyhaven.com/a/asphalt_06) y [Grass Ground](https://polyhaven.com/a/grass_ground), de Poly Haven.
 - [Personaje base](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) y [monopatín](https://www.innerscene.com/tools/library/3d-parts/skateboard-a7585732), de Innerscene. El personaje se adapta con materiales y movimientos propios.
+- [Ocean under an orange sky at sunset](https://archive.org/details/Ocean_under_an_orange_sky_at_sunset), de Pedro Sousa: video del mar, recortado y combinado con el cielo de la escena.
