@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { groundTexture } from './textures.js';
 
 const roadWidth = 12;
 const roadStart = 35;
@@ -41,48 +40,6 @@ function addStrip(scene, left, right, material, offset, heightAt) {
   mesh.receiveShadow = true;
   scene.add(mesh);
   return mesh;
-}
-
-function makeSky() {
-  return new THREE.Mesh(new THREE.SphereGeometry(550, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    vertexShader: `varying vec3 vDirection;
-      void main() {
-        vDirection = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec3 vDirection;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
-                   mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
-      }
-      float fbm(vec2 p) {
-        float v = 0.0, a = 0.5;
-        for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + 9.2; a *= 0.5; }
-        return v;
-      }
-      void main() {
-        vec3 dir = normalize(vDirection);
-        float h = dir.y;
-        vec3 color = mix(vec3(0.98, 0.58, 0.27), vec3(0.75, 0.29, 0.17), smoothstep(0.02, 0.32, h));
-        color = mix(color, vec3(0.22, 0.25, 0.29), smoothstep(0.30, 0.85, h));
-        vec3 sunDir = normalize(vec3(0.16, 0.08, -1.0));
-        float sunAngle = length(dir - sunDir);
-        color += vec3(1.0, 0.49, 0.16) * 0.35 * exp(-sunAngle * 8.0);
-        color = mix(color, vec3(1.0, 0.91, 0.67), 1.0 - smoothstep(0.037, 0.042, sunAngle));
-        vec2 cloudUv = vec2(atan(dir.x, -dir.z) * 1.5, h * 5.0);
-        float cloud = smoothstep(0.46, 0.66, fbm(cloudUv * vec2(5.0, 2.6)));
-        cloud *= smoothstep(0.11, 0.18, h) * (1.0 - smoothstep(0.70, 0.95, h));
-        vec3 cloudColor = mix(vec3(0.34, 0.28, 0.29), vec3(0.64, 0.34, 0.25), 1.0 - smoothstep(0.15, 0.45, h));
-        color = mix(color, cloudColor, cloud * 0.8);
-        gl_FragColor = vec4(color, 1.0);
-      }`,
-  }));
 }
 
 function makeSea() {
@@ -148,9 +105,13 @@ function terrain(scene, side, material) {
 }
 
 function addGrass(scene, ground) {
-  const geometry = new THREE.ConeGeometry(0.10, 0.55, 3);
-  geometry.translate(0, 0.275, 0);
-  const grass = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: '#88754e', roughness: 1 }), 1000);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    -0.05, 0, 0, 0.05, 0, 0, 0.03, 0.3, 0,
+    0, 0, -0.05, 0, 0, 0.05, 0, 0.28, 0.02,
+  ], 3));
+  geometry.computeVertexNormals();
+  const grass = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: '#6f7048', roughness: 1, side: THREE.DoubleSide }), 1000);
   const dummy = new THREE.Object3D();
   const ray = new THREE.Raycaster();
   const origin = new THREE.Vector3();
@@ -243,9 +204,14 @@ function makeStreetlight(z) {
   return pole;
 }
 
-export function createWorld(scene) {
+export function createWorld(scene, { sky, asphalt, ground }) {
   scene.fog = new THREE.FogExp2('#bd8d70', 0.0038);
-  scene.add(makeSky());
+  sky.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = sky;
+  scene.backgroundRotation.y = 2.13;
+  scene.backgroundIntensity = 0.05;
+  scene.environment = sky;
+  scene.environmentIntensity = 0.25;
   const sea = makeSea();
   scene.add(sea);
   scene.add(new THREE.HemisphereLight('#ffe0b1', '#594d50', 1.4));
@@ -261,7 +227,7 @@ export function createWorld(scene) {
   scene.add(sunlight, sunlight.target);
 
   const road = addStrip(scene, -roadWidth / 2, roadWidth / 2, new THREE.MeshStandardMaterial({
-    color: '#73635c', map: groundTexture('road'), roughness: 1,
+    color: '#817770', map: asphalt, roughness: 1,
   }), 0);
   const yellow = new THREE.MeshStandardMaterial({ color: '#d8a44e', roughness: 1 });
   addStrip(scene, -0.16, -0.045, yellow, 0.015);
@@ -269,7 +235,7 @@ export function createWorld(scene) {
   const white = new THREE.MeshStandardMaterial({ color: '#c7b5a0', roughness: 1 });
   addStrip(scene, -5.8, -5.73, white, 0.012);
   addStrip(scene, 5.73, 5.8, white, 0.012);
-  const dirt = new THREE.MeshStandardMaterial({ color: '#ac977b', map: groundTexture('dirt'), roughness: 1 });
+  const dirt = new THREE.MeshStandardMaterial({ color: '#c4ae8e', map: ground, roughness: 1 });
   const leftShoulder = addStrip(scene, -9, -6, dirt, -0.025);
   const rightShoulder = addStrip(scene, 6, 9, dirt, -0.025);
   const hillMaterial = dirt.clone();

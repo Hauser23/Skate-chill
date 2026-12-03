@@ -9,6 +9,7 @@
 
 html, body, #app, #game { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 #game canvas { display: block; width: 100%; height: 100%; }
+#game::after { content: ''; position: absolute; inset: 0; background: rgba(235, 117, 34, .35); mix-blend-mode: soft-light; pointer-events: none; }
 
 .interface {
   position: absolute;
@@ -16,13 +17,12 @@ html, body, #app, #game { width: 100%; height: 100%; margin: 0; overflow: hidden
   display: flex;
   flex-direction: column;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(48, 37, 39, .24), transparent 42%),
-    linear-gradient(0deg, rgba(35, 38, 42, .65), transparent 22%);
+  background: linear-gradient(0deg, rgba(35, 30, 30, .30), transparent 13%);
   text-shadow: 0 1px 15px rgba(67, 45, 37, .2);
 }
 
 .topbar {
-  display: flex;
+  display: none;
   align-items: flex-start;
   padding: 32px 48px;
 }
@@ -42,23 +42,23 @@ h1 { margin: 0; font-family: Georgia, 'Times New Roman', serif; font-size: clamp
 h1 em { font-weight: 400; color: #ffe0ad; }
 .intro-copy { margin-top: 21px; font-size: 12px; line-height: 1.8; color: rgba(255, 244, 224, .86); }
 
-.speed-panel { position: absolute; right: 5%; bottom: 20%; width: 154px; padding: 17px 18px 15px; border: 1px solid rgba(255, 238, 215, .42); background: rgba(61, 58, 60, .22); backdrop-filter: blur(7px); }
+.speed-panel { position: absolute; right: 3%; bottom: 13%; width: 110px; padding: 10px 12px; border: 1px solid rgba(255, 238, 215, .25); background: rgba(35, 30, 30, .32); }
 .panel-label { display: flex; justify-content: space-between; align-items: center; font-size: 8px; font-weight: 700; letter-spacing: .16em; }
 .panel-dash { font-size: 14px; opacity: .8; }
 .speed-line { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
-.speed-line strong { font-family: Georgia, serif; font-size: 48px; font-weight: 400; letter-spacing: -.05em; }
+.speed-line strong { font-family: Georgia, serif; font-size: 35px; font-weight: 400; letter-spacing: -.05em; }
 .speed-line > span { font-size: 8px; font-weight: 700; letter-spacing: .08em; }
 .speed-meter { height: 2px; background: rgba(255, 244, 224, .3); }
 .speed-meter span { display: block; height: 100%; width: 0; background: #f8d69e; transition: width .1s; }
-.speed-caption { margin-top: 10px; font-size: 7px; font-weight: 700; letter-spacing: .14em; opacity: .7; }
+.speed-caption { display: none; }
 
-.bottom-bar { position: absolute; bottom: 0; left: 0; right: 0; min-height: 91px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 48px; border-top: 1px solid rgba(255, 244, 224, .2); }
+.bottom-bar { position: absolute; bottom: 0; left: 0; right: 0; min-height: 58px; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 10px 24px; opacity: .8; }
 .controls { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
 .control { display: flex; align-items: center; gap: 5px; font-size: 8px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; }
 .control > span:last-child { margin-left: 4px; opacity: .85; }
 .key { min-width: 25px; height: 25px; display: grid; place-items: center; padding: 0 6px; border: 1px solid rgba(255, 244, 224, .55); border-radius: 3px; font-size: 10px; letter-spacing: 0; }
 .key-wide { font-size: 8px; }
-.footer-note { font-size: 8px; font-weight: 700; letter-spacing: .12em; opacity: .8; white-space: nowrap; }
+.footer-note { display: none; }
 .footer-note span { margin-left: 10px; font-size: 15px; }
 #error { position: absolute; inset: 40% 15% auto; padding: 20px; color: #fff; background: #563d3d; text-align: center; }
 
@@ -68,7 +68,7 @@ h1 em { font-weight: 400; color: #ffe0ad; }
   .session-label { margin-left: auto; }
   .intro { left: 6%; top: 19%; }
   .intro-copy { font-size: 11px; }
-  .speed-panel { right: 5%; bottom: 23%; width: 125px; padding: 12px; }
+  .speed-panel { right: 5%; bottom: 19%; width: 100px; padding: 10px; }
   .speed-line strong { font-size: 37px; }
   .bottom-bar { padding: 14px 20px; min-height: 100px; }
   .controls { gap: 10px 14px; }

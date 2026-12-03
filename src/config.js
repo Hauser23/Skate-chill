@@ -26,8 +26,8 @@ export const config = {
     maxStep: 1 / 120,
   },
   camera: {
-    distance: 6.5,
-    height: 3.2,
+    distance: 4.7,
+    height: 2.6,
     lookAhead: 10,
     lookHeight: 0.4,
     followResponse: 3,

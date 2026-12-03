@@ -15,4 +15,11 @@ Abre la dirección local que muestra Vite en un navegador con WebGL y usa un tec
 
 Para generar una versión estática con rutas relativas, ejecuta `npm run build`. Esta primera etapa es un prototipo sin objetivos ni puntuación.
 
-El paisaje, el personaje y las texturas se generan localmente: no requieren CDN ni descargas de recursos al jugar. La escena usa WebGL y sombras dinámicas.
+Los recursos están incluidos localmente; no requieren CDN ni descargas al jugar. La escena usa WebGL y sombras dinámicas.
+
+## Recursos de terceros
+
+Los siguientes recursos se distribuyen bajo [CC0](https://creativecommons.org/publicdomain/zero/1.0/):
+
+- [Victoria Sunset](https://polyhaven.com/a/victoria_sunset), [Asphalt 06](https://polyhaven.com/a/asphalt_06) y [Grass Ground](https://polyhaven.com/a/grass_ground), de Poly Haven.
+- [Personaje base](https://www.innerscene.com/tools/library/3d-parts/idle-standing-sam-3d-person-animated-1f9f1217) y [monopatín](https://www.innerscene.com/tools/library/3d-parts/skateboard-a7585732), de Innerscene. El personaje se adapta con materiales y un estampado propios.

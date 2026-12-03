@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { config } from './config.js';
 import { SkatePhysics } from './physics.js';
 import { createWorld } from './world.js';
@@ -10,15 +12,13 @@ const speedLabel = document.querySelector('#speed');
 const speedFill = document.querySelector('#speed-fill');
 const error = document.querySelector('#error');
 
-try {
-  startGame();
-} catch (cause) {
+startGame().catch((cause) => {
   console.error('No se pudo iniciar Skate Chill:', cause);
-  error.textContent = 'No se pudo iniciar el juego. Comprueba que tu navegador admite WebGL y vuelve a cargar la página.';
+  error.textContent = 'No se pudo iniciar el juego o cargar sus recursos locales. Comprueba WebGL y vuelve a cargar la página.';
   error.hidden = false;
-}
+});
 
-function startGame() {
+async function startGame() {
   const scene = new THREE.Scene();
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -30,10 +30,25 @@ function startGame() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
-  const world = createWorld(scene);
+  const assetUrl = (file) => new URL(`assets/${file}`, document.baseURI).href;
+  const gltfLoader = new GLTFLoader();
+  const textureLoader = new THREE.TextureLoader();
+  const [sky, asphalt, ground, person, board] = await Promise.all([
+    new HDRLoader().loadAsync(assetUrl('coastal-sunset.hdr')),
+    textureLoader.loadAsync(assetUrl('asphalt.jpg')),
+    textureLoader.loadAsync(assetUrl('dry-ground.jpg')),
+    gltfLoader.loadAsync(assetUrl('person.glb')),
+    gltfLoader.loadAsync(assetUrl('skateboard.glb')),
+  ]);
+  for (const map of [asphalt, ground]) {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  }
+  const world = createWorld(scene, { sky, asphalt, ground });
   const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
-  const skater = createSkater();
+  const skater = createSkater(person, board);
   scene.add(skater.root);
   const camera = new THREE.PerspectiveCamera(config.camera.fov, window.innerWidth / window.innerHeight, 0.1, 1200);
   const cameraHeading = { value: 0 };
@@ -82,10 +97,11 @@ function startGame() {
     cameraHeading.value += angleDelta * (instant ? 1 : 1 - Math.exp(-c.directionResponse * dt));
     const groundHeight = sampleGround(player.x, player.z).height;
     const jumpHeight = Math.max(0, player.y - groundHeight - config.physics.boardHeight);
+    const forwardLead = player.speed / c.followResponse;
     cameraPosition.set(
-      player.x + Math.sin(cameraHeading.value) * c.distance,
+      player.x + Math.sin(cameraHeading.value) * c.distance - Math.sin(player.heading) * forwardLead,
       groundHeight + c.height + jumpHeight * c.jumpFollow,
-      player.z + Math.cos(cameraHeading.value) * c.distance,
+      player.z + Math.cos(cameraHeading.value) * c.distance - Math.cos(player.heading) * forwardLead,
     );
     camera.position.lerp(cameraPosition, instant ? 1 : 1 - Math.exp(-c.followResponse * dt));
     target.set(
@@ -117,6 +133,7 @@ function startGame() {
     const crouch = player.charging ? player.charge / config.physics.maxChargeTime : 0;
     skater.body.position.y = -0.18 * crouch - 0.12 * player.landing;
     skater.body.scale.y = 1 - 0.13 * crouch - 0.08 * player.landing;
+    skater.mixer.update(elapsed);
     updateCamera(elapsed);
     const kmh = Math.round(player.speed * 3.6);
     speedLabel.textContent = String(kmh).padStart(2, '0');
