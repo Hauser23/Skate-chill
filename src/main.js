@@ -110,6 +110,7 @@ async function startGame() {
       tDiffuse: { value: null },
       strength: { value: config.camera.crtStrength },
       resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      time: { value: 0 },
     },
     vertexShader: `varying vec2 vUv;
       void main() {
@@ -119,6 +120,7 @@ async function startGame() {
     fragmentShader: `uniform sampler2D tDiffuse;
       uniform float strength;
       uniform vec2 resolution;
+      uniform float time;
       varying vec2 vUv;
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
@@ -128,11 +130,15 @@ async function startGame() {
           gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
           return;
         }
+        float tracking = smoothstep(0.94, 0.995, sin(uv.y * 19.0 - time * 0.7));
+        float trackingShift = sin(uv.y * 120.0 + time * 1.8);
+        uv.x = clamp(uv.x + trackingShift * tracking * strength * 0.003, 0.0, 1.0);
         float fringe = strength * 0.8 / resolution.x;
         vec3 color = vec3(texture2D(tDiffuse, uv + vec2(fringe, 0.0)).r,
           texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(fringe, 0.0)).b);
         float scanline = 0.5 + 0.5 * cos(uv.y * min(resolution.y * 0.5, 360.0) * 6.2831853);
         color *= 1.0 - strength * 0.18 * scanline;
+        color *= 1.0 - strength * 0.16 * tracking;
         float vignette = clamp(1.0 - 0.24 * dot(curved, curved), 0.0, 1.0);
         color *= mix(1.0, vignette, strength);
         gl_FragColor = vec4(color, 1.0);
@@ -225,6 +231,7 @@ async function startGame() {
     skater.root.rotateY(player.heading);
     const time = now / 1000;
     wind.time.value = time;
+    crt.uniforms.time.value = time;
     skater.update(elapsed, time, player, input);
     updateCamera(elapsed);
     world.update(player.x, player.y, player.z, time, camera);
