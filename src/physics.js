@@ -1,0 +1,96 @@
+import { config } from './config.js';
+
+const p = config.physics;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export class SkatePhysics {
+  constructor(sampleGround) {
+    this.sampleGround = sampleGround;
+    this.reset();
+  }
+
+  reset() {
+    this.x = 0;
+    this.z = 8;
+    this.y = this.sampleGround(this.x, this.z).height + p.boardHeight;
+    this.speed = 0;
+    this.verticalSpeed = 0;
+    this.heading = 0;
+    this.turn = 0;
+    this.charge = 0;
+    this.charging = false;
+    this.grounded = true;
+    this.pushTimer = 0;
+    this.landing = 0;
+    this.normal = { x: 0, y: 1, z: 0 };
+  }
+
+  startCharge() {
+    if (this.grounded) {
+      this.charging = true;
+      this.charge = 0;
+    }
+  }
+
+  releaseCharge() {
+    if (this.charging && this.grounded) {
+      const ratio = clamp(this.charge / p.maxChargeTime, 0, 1);
+      this.verticalSpeed = p.minOllieSpeed + (p.maxOllieSpeed - p.minOllieSpeed) * ratio;
+      this.grounded = false;
+    }
+    this.charging = false;
+    this.charge = 0;
+  }
+
+  step(dt, input) {
+    const ground = this.sampleGround(this.x, this.z);
+    this.normal = ground.normal;
+    if (this.charging && this.grounded) this.charge = Math.min(p.maxChargeTime, this.charge + dt);
+    this.pushTimer = Math.max(0, this.pushTimer - dt);
+    if (input.push && this.grounded && this.pushTimer === 0) {
+      this.speed = Math.min(p.maxSpeed, this.speed + p.pushImpulse);
+      this.pushTimer = p.pushInterval;
+    }
+
+    const steering = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const turnTarget = steering * (this.grounded ? 1 : p.airSteeringFactor);
+    this.turn += (turnTarget - this.turn) * (1 - Math.exp(-p.steeringResponse * dt));
+    const steeringFactor = Math.max(p.minSteeringFactor, this.speed / p.maxSpeed);
+    this.heading += this.turn * p.steeringSpeed * steeringFactor * dt;
+    const dx = -Math.sin(this.heading);
+    const dz = -Math.cos(this.heading);
+
+    if (this.grounded) {
+      // The surface normal supplies the downhill component along the board.
+      const slope = (ground.normal.x * dx + ground.normal.z * dz) / Math.max(ground.normal.y, p.minGroundNormalY);
+      this.speed += p.slopeForce * slope * dt;
+      this.speed -= (p.rollingFriction + (input.brake ? p.brake : 0)) * dt;
+    }
+    this.speed -= p.airResistance * this.speed * this.speed * dt;
+    this.speed = clamp(this.speed, 0, p.maxSpeed);
+    this.x += dx * this.speed * dt;
+    this.z += dz * this.speed * dt;
+
+    const nextGround = this.sampleGround(this.x, this.z);
+    const floor = nextGround.height + p.boardHeight;
+    if (this.grounded && floor < this.y - p.maxGroundDrop) {
+      this.grounded = false;
+      this.verticalSpeed = 0;
+    }
+    if (!this.grounded) {
+      this.verticalSpeed -= p.gravity * dt;
+      this.y += this.verticalSpeed * dt;
+      if (this.y <= floor && this.verticalSpeed <= 0) {
+        const impact = -this.verticalSpeed;
+        this.y = floor;
+        this.verticalSpeed = 0;
+        this.grounded = true;
+        this.landing = Math.min(1, impact * p.landingDamping);
+        if (Math.abs(this.turn) > p.hardLandingThreshold) this.speed *= p.hardLandingSpeedFactor;
+      }
+    } else {
+      this.y = floor;
+    }
+    this.landing *= Math.exp(-p.landingRecovery * dt);
+  }
+}

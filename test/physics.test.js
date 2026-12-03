@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SkatePhysics } from '../src/physics.js';
+import { config } from '../src/config.js';
+
+const flat = () => ({ height: 0, normal: { x: 0, y: 1, z: 0 } });
+const idle = { push: false, brake: false, left: false, right: false };
+function advance(player, seconds, input = idle) {
+  for (let t = 0; t < seconds; t += 1 / 120) player.step(1 / 120, input);
+}
+
+test('push is capped, braking slows down, and reset restores the start', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, 10, { ...idle, push: true });
+  assert.ok(player.speed > 0 && player.speed <= config.physics.maxSpeed);
+  const speed = player.speed;
+  advance(player, 1, { ...idle, brake: true });
+  assert.ok(player.speed < speed);
+  player.reset();
+  assert.equal(player.speed, 0);
+  assert.equal(player.z, 8);
+});
+
+test('ollie charges, rises and lands; steering responds gradually', () => {
+  const player = new SkatePhysics(flat);
+  player.startCharge();
+  advance(player, 0.5);
+  player.releaseCharge();
+  assert.equal(player.grounded, false);
+  advance(player, 0.1, { ...idle, left: true });
+  assert.ok(player.y > config.physics.boardHeight);
+  assert.ok(player.turn > 0 && player.turn < 1);
+  advance(player, 2);
+  assert.equal(player.grounded, true);
+  assert.equal(player.y, config.physics.boardHeight);
+});
+
+test('downhill accelerates while uphill loses speed', () => {
+  const downhill = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: -0.2 } }));
+  const uphill = new SkatePhysics(() => ({ height: 0, normal: { x: 0, y: 1, z: 0.2 } }));
+  downhill.speed = uphill.speed = 4;
+  advance(downhill, 1);
+  advance(uphill, 1);
+  assert.ok(downhill.speed > 4);
+  assert.ok(uphill.speed < 4);
+});
+
+test('landing with a strong sideways turn loses speed', () => {
+  const straight = new SkatePhysics(flat);
+  const sideways = new SkatePhysics(flat);
+  straight.speed = sideways.speed = 10;
+  straight.startCharge();
+  sideways.startCharge();
+  straight.releaseCharge();
+  sideways.releaseCharge();
+  advance(straight, 1);
+  advance(sideways, 1, { ...idle, left: true });
+  assert.equal(sideways.grounded, true);
+  assert.ok(sideways.speed < straight.speed * 0.8);
+});
