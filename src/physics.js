@@ -21,6 +21,7 @@ export class SkatePhysics {
     this.charging = false;
     this.grounded = true;
     this.pushTimer = 0;
+    this.pushApplied = false;
     this.landing = 0;
     this.normal = { x: 0, y: 1, z: 0 };
   }
@@ -29,6 +30,8 @@ export class SkatePhysics {
     if (this.grounded) {
       this.charging = true;
       this.charge = 0;
+      this.pushTimer = 0;
+      this.pushApplied = false;
     }
   }
 
@@ -37,6 +40,8 @@ export class SkatePhysics {
       const ratio = clamp(this.charge / p.maxChargeTime, 0, 1);
       this.verticalSpeed = p.minOllieSpeed + (p.maxOllieSpeed - p.minOllieSpeed) * ratio;
       this.grounded = false;
+      this.pushTimer = 0;
+      this.pushApplied = false;
     }
     this.charging = false;
     this.charge = 0;
@@ -46,10 +51,20 @@ export class SkatePhysics {
     const ground = this.sampleGround(this.x, this.z);
     this.normal = ground.normal;
     if (this.charging && this.grounded) this.charge = Math.min(p.maxChargeTime, this.charge + dt);
-    this.pushTimer = Math.max(0, this.pushTimer - dt);
-    if (input.push && this.grounded && this.pushTimer === 0) {
-      this.speed = Math.min(p.maxSpeed, this.speed + p.pushImpulse);
+    if (!this.grounded) {
+      this.pushTimer = 0;
+      this.pushApplied = false;
+    } else if (this.pushTimer === 0 && input.push && !input.brake && !this.charging) {
       this.pushTimer = p.pushInterval;
+      this.pushApplied = false;
+    }
+    if (this.pushTimer > 0) {
+      this.pushTimer = Math.max(0, this.pushTimer - dt);
+      const phase = 1 - this.pushTimer / p.pushInterval;
+      if (!this.pushApplied && phase >= p.pushContactPhase) {
+        this.speed = Math.min(p.maxSpeed, this.speed + p.pushImpulse);
+        this.pushApplied = true;
+      }
     }
 
     const steering = (input.left ? 1 : 0) - (input.right ? 1 : 0);

@@ -2,6 +2,30 @@ import * as THREE from 'three';
 import { addCharacterWind } from './wind.js';
 import { config } from './config.js';
 
+export function pushFootOffset(phase) {
+  const poses = [
+    [0, 0, 0, 0],
+    [0.2, 0.22, 0.08, -0.12],
+    [0.4, 0.24, -0.13, -0.16],
+    [0.72, 0.24, -0.13, 0.32],
+    [0.88, 0.14, 0.08, 0.12],
+    [1, 0, 0, 0],
+  ];
+  const t = THREE.MathUtils.clamp(phase, 0, 1);
+  for (let i = 1; i < poses.length; i++) {
+    const a = poses[i - 1], b = poses[i];
+    if (t <= b[0]) {
+      const step = (t - a[0]) / (b[0] - a[0]);
+      const blend = step * step * (3 - 2 * step);
+      return new THREE.Vector3(
+        THREE.MathUtils.lerp(a[1], b[1], blend),
+        THREE.MathUtils.lerp(a[2], b[2], blend),
+        THREE.MathUtils.lerp(a[3], b[3], blend),
+      );
+    }
+  }
+}
+
 export function createSkater(person, board, wind) {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -61,15 +85,33 @@ export function createSkater(person, board, wind) {
   }));
   const leftBefore = new THREE.Vector3(), rightBefore = new THREE.Vector3();
   const leftAfter = new THREE.Vector3(), rightAfter = new THREE.Vector3();
+  const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
+  const from = new THREE.Vector3(), to = new THREE.Vector3();
+  const parentRotation = new THREE.Quaternion(), rotation = new THREE.Quaternion();
   const ankle = (calf, result) => calf.localToWorld(result.set(0, 0.38, 0));
   const moveFoot = (foot, before, after) => {
     foot.parent.worldToLocal(before);
     foot.parent.worldToLocal(after);
-    foot.position.add(after.sub(before).clampLength(0, 0.18));
+    foot.position.add(after.sub(before).clampLength(0, 0.5));
+  };
+  const aimLegAt = (desired) => {
+    for (let i = 0; i < 3; i++) {
+      for (const joint of [joints.rightCalf, joints.rightThigh]) {
+        joint.getWorldPosition(origin);
+        ankle(joints.rightCalf, end);
+        from.subVectors(end, origin).normalize();
+        to.subVectors(desired, origin).normalize();
+        rotation.setFromUnitVectors(from, to);
+        joint.parent.getWorldQuaternion(parentRotation);
+        rotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+        joint.quaternion.premultiply(rotation);
+        model.updateWorldMatrix(true, true);
+      }
+    }
   };
   return {
     root,
-    update(dt, time, player, input) {
+    update(dt, time, player) {
       for (const pose of bindPose) {
         pose.joint.position.copy(pose.position);
         pose.joint.quaternion.copy(pose.quaternion);
@@ -79,8 +121,7 @@ export function createSkater(person, board, wind) {
       const speed = player.speed / config.physics.maxSpeed;
       const balance = Math.sin(time * 2.2) * (0.03 + speed * 0.05);
       const pushPhase = 1 - player.pushTimer / config.physics.pushInterval;
-      const push = input.push && player.grounded && player.pushTimer > 0
-        ? Math.sin(Math.PI * pushPhase) : 0;
+      const push = player.grounded && player.pushTimer > 0 ? Math.sin(Math.PI * pushPhase) : 0;
       body.rotation.z = -player.turn * 0.15 + balance;
       body.rotation.x = -0.035 - charge * 0.1;
       body.position.y = -0.02 * player.landing;
@@ -96,10 +137,16 @@ export function createSkater(person, board, wind) {
       ankle(joints.rightCalf, rightBefore);
       const bend = 0.08 + charge * 0.28 + player.landing * 0.14;
       joints.leftThigh.rotateX(bend);
-      joints.rightThigh.rotateX(bend + push * 0.32);
+      joints.rightThigh.rotateX(bend);
       joints.leftCalf.rotateX(-bend * 1.5);
-      joints.rightCalf.rotateX(-bend * 1.5 - push * 0.22);
+      joints.rightCalf.rotateX(-bend * 1.5);
       model.updateWorldMatrix(true, true);
+      if (push > 0) {
+        const footOrigin = root.localToWorld(new THREE.Vector3());
+        const footTarget = root.localToWorld(pushFootOffset(pushPhase));
+        target.copy(rightBefore).add(footTarget.sub(footOrigin));
+        aimLegAt(target);
+      }
       ankle(joints.leftCalf, leftAfter);
       ankle(joints.rightCalf, rightAfter);
       moveFoot(joints.leftFoot, leftBefore, leftAfter);

@@ -21,6 +21,32 @@ test('push is capped, braking slows down, and reset restores the start', () => {
   assert.equal(player.z, 8);
 });
 
+test('a push accelerates at foot contact and completes after releasing W', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, config.physics.pushInterval * config.physics.pushContactPhase * 0.8, { ...idle, push: true });
+  assert.equal(player.speed, 0);
+  assert.ok(player.pushTimer > 0);
+  advance(player, 0.2);
+  assert.ok(player.speed > 0);
+  const speed = player.speed;
+  advance(player, config.physics.pushInterval);
+  assert.ok(player.speed < speed);
+  assert.equal(player.pushTimer, 0);
+});
+
+test('jumping cancels a push before contact', () => {
+  const player = new SkatePhysics(flat);
+  advance(player, 0.1, { ...idle, push: true });
+  player.startCharge();
+  advance(player, 0.4, { ...idle, push: true });
+  assert.equal(player.speed, 0);
+  assert.equal(player.pushTimer, 0);
+  player.releaseCharge();
+  advance(player, 0.4, { ...idle, push: true });
+  assert.equal(player.speed, 0);
+  assert.equal(player.pushTimer, 0);
+});
+
 test('ollie charges, rises and lands; steering responds gradually', () => {
   const player = new SkatePhysics(flat);
   player.startCharge();

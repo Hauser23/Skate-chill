@@ -133,7 +133,7 @@ async function startGame() {
     const time = now / 1000;
     wind.time.value = time;
     world.update(player.x, player.y, player.z, time);
-    skater.update(elapsed, time, player, input);
+    skater.update(elapsed, time, player);
     updateCamera(elapsed);
     const kmh = Math.round(player.speed * 3.6);
     speedLabel.textContent = String(kmh).padStart(2, '0');

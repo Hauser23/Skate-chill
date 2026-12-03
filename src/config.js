@@ -3,8 +3,9 @@ export const config = {
   physics: {
     gravity: 18,
     maxSpeed: 16,
-    pushImpulse: 2.8,
-    pushInterval: 0.48,
+    pushImpulse: 2.5,
+    pushInterval: 0.72,
+    pushContactPhase: 0.48,
     brake: 7,
     rollingFriction: 0.38,
     airResistance: 0.012,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createSkater } from '../src/skater.js';
+import { createSkater, pushFootOffset } from '../src/skater.js';
 import { createWind } from '../src/wind.js';
 import { config } from '../src/config.js';
 
@@ -39,6 +39,15 @@ test('push pose does not accumulate or stretch feet over repeated frames', () =>
   const firstThigh = person.bones.thigh_r.quaternion.clone();
   for (let i = 0; i < 500; i++) skater.update(1 / 60, 0, player, { push: true });
   assert.ok(person.bones.foot_r.position.distanceTo(firstPosition) < 1e-6);
-  assert.ok(person.bones.foot_r.position.length() <= 0.181);
+  assert.ok(person.bones.foot_r.position.length() <= 0.7);
   assert.ok(person.bones.thigh_r.quaternion.angleTo(firstThigh) < 1e-6);
+});
+
+test('push foot reaches the ground, sweeps backwards, then returns to the board', () => {
+  const start = pushFootOffset(0), contact = pushFootOffset(0.4);
+  const sweep = pushFootOffset(0.72), end = pushFootOffset(1);
+  assert.equal(start.length(), 0);
+  assert.ok(contact.y < 0 && sweep.y < 0 && sweep.z > contact.z);
+  assert.ok(pushFootOffset(config.physics.pushContactPhase).y < 0);
+  assert.equal(end.length(), 0);
 });
