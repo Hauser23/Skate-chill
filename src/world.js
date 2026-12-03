@@ -219,6 +219,10 @@ function makeOcean() {
         float reflectionPath = exp(-abs(cameraDelta.x + cameraDelta.y * 0.07) * 0.018);
         float shimmer = pow(clamp(waves, 0.0, 1.0), 3.0);
         color += vec3(1.0, 0.43, 0.08) * reflectionPath * (specular * 1.2 + shimmer * 0.35);
+        float ripples = sin(p.y * 0.7 + sin(p.x * 0.18 + p.y * 0.11) * 1.6 + time * 1.2);
+        float breaks = sin(p.x * 0.3 - p.y * 0.13 + time * 0.5);
+        float glints = smoothstep(0.65, 0.94, ripples) * smoothstep(-0.25, 0.55, breaks);
+        color += vec3(2.5, 1.25, 0.42) * glints * reflectionPath;
         float distanceFade = smoothstep(150.0, 1000.0, length(cameraDelta));
         color = mix(color, vec3(0.27, 0.17, 0.12), distanceFade * 0.4);
         float horizonFade = 1.0 - smoothstep(220.0, 780.0, length(cameraDelta));
