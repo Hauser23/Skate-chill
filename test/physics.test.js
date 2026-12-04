@@ -293,3 +293,19 @@ test('road boundaries keep riders on the road without reducing speed', () => {
     }
   }
 });
+
+test('subtle road assist gently centers cruising riders without blocking intentional edge steering', () => {
+  const assisted = new SkatePhysics(flat, () => 0);
+  assisted.x = 5;
+  assisted.speed = config.physics.maxSpeed;
+  assisted.cruising = true;
+  advance(assisted, 1.5, idle);
+  assert.ok(assisted.x < 5 && assisted.x > 0, `expected gentle centering, got x=${assisted.x}`);
+
+  const steered = new SkatePhysics(flat, () => 0);
+  steered.x = 5;
+  steered.speed = config.physics.maxSpeed;
+  steered.cruising = true;
+  advance(steered, 1.2, { ...idle, right: true });
+  assert.ok(steered.x > 6.5, `expected player steering to reach edge, got x=${steered.x}`);
+});

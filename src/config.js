@@ -21,6 +21,8 @@ export const config = {
     steeringResponse: 4,
     minSteeringFactor: 0.15,
     airSteeringFactor: 0.45,
+    roadAssistStrength: 0.85,
+    roadAssistAngle: 0.24,
     maxChargeTime: 0.9,
     minOllieSpeed: 3,
     maxOllieSpeed: 4.2,

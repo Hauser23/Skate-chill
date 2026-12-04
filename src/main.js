@@ -14,18 +14,32 @@ import { createBoostEffects } from './boost-effects.js';
 import { createMusicPlayer } from './music.js';
 import { createInputState } from './controls.js';
 import { createTouchGestures } from './touch-gestures.js';
+import { createTouchJoystick } from './touch-joystick.js';
 import { createRenderQuality } from './render-quality.js';
 import './style.css';
 
 const container = document.querySelector('#game');
 const speedLabel = document.querySelector('#speed');
 const error = document.querySelector('#error');
+const preloader = document.querySelector('#preloader');
+const minPreloaderDelay = new Promise((resolve) => setTimeout(resolve, 2000));
+let preloaderDismissed = false;
+
+function hidePreloader() {
+  if (!preloader || preloaderDismissed) return;
+  preloaderDismissed = true;
+  minPreloaderDelay.then(() => {
+    preloader.classList.add('is-hidden');
+    setTimeout(() => { preloader.hidden = true; }, 400);
+  });
+}
 
 createMusicPlayer();
 startGame().catch((cause) => {
   console.error('No se pudo iniciar Skate Chill:', cause);
   error.textContent = 'No se pudo iniciar el juego o cargar sus recursos locales. Comprueba WebGL y vuelve a cargar la página.';
   error.hidden = false;
+  hidePreloader();
 });
 
 async function startGame() {
@@ -169,6 +183,11 @@ async function startGame() {
     ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'ollie', KeyR: 'reset' };
   const pointers = new Map();
   const touchButtons = document.querySelectorAll('.touch-controls [data-action]');
+  const joystickElement = document.querySelector('.touch-joystick');
+  const joystickKnob = document.querySelector('.touch-joystick-knob');
+  const joystick = joystickElement && joystickKnob
+    ? createTouchJoystick(joystickElement, joystickKnob, controls, () => playing)
+    : null;
   const startButton = document.querySelector('#start');
 
   function reset() {
@@ -231,6 +250,7 @@ async function startGame() {
   function clearControls() {
     pointers.clear();
     for (const button of touchButtons) button.dataset.pressed = 'false';
+    joystick?.clear();
     gestures.clear();
     controls.clear();
   }
@@ -338,6 +358,7 @@ async function startGame() {
     if (firstFrame) {
       container.classList.add('ready');
       firstFrame = false;
+      hidePreloader();
     }
     requestAnimationFrame(frame);
   }

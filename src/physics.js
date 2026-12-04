@@ -88,6 +88,17 @@ export class SkatePhysics {
     this.turn += (turnTarget - this.turn) * (1 - Math.exp(-p.steeringResponse * dt));
     const steeringFactor = Math.max(p.minSteeringFactor, Math.min(1, this.speed / p.maxSpeed));
     this.heading += this.turn * p.steeringSpeed * steeringFactor * dt;
+    if (this.grounded && this.speed > 0.5 && Math.cos(this.heading) > 0) {
+      const roadSlope = this.centerAt(this.z + 0.5) - this.centerAt(this.z - 0.5);
+      const roadHeading = Math.atan(roadSlope);
+      const normalizedOffset = clamp((this.x - this.centerAt(this.z)) / config.road.rideLimit, -1, 1);
+      const targetHeading = roadHeading + normalizedOffset * p.roadAssistAngle;
+      const angleDelta = Math.atan2(Math.sin(targetHeading - this.heading), Math.cos(targetHeading - this.heading));
+      if (Math.abs(angleDelta) < Math.PI * 0.45) {
+        const edgeWeight = steering === 0 ? 1 : Math.max(0, (Math.abs(normalizedOffset) - 0.55) / 0.45) * 0.35;
+        this.heading += angleDelta * p.roadAssistStrength * edgeWeight * steeringFactor * dt;
+      }
+    }
     const dx = -Math.sin(this.heading);
     const dz = -Math.cos(this.heading);
 

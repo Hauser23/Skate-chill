@@ -1,85 +1,122 @@
 <!doctype html>
 <html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#c77854" />
-    <link rel="preload" href="./assets/person.glb" as="fetch" crossorigin="anonymous" />
-    <link rel="preload" href="./assets/skateboard.glb" as="fetch" crossorigin="anonymous" />
-    <title>Skate Chill — carretera al atardecer</title>
-  </head>
-  <body>
-    <div id="app">
-      <div id="game" style="background-image: url('./assets/loading-scene.jpg')"></div>
-      <div class="interface">
-        <header class="topbar">
-          <div class="brand"><span class="brand-mark">S<span>✳</span></span><span>SKATE<br />CHILL</span></div>
-          <div class="top-note"><span class="status-dot"></span> UN PASEO AL ATARDECER</div>
-          <div class="session-label">COSTA · 01</div>
-        </header>
 
-        <main class="intro">
-          <p class="eyebrow"><span></span> TU MOMENTO, TU RITMO</p>
-          <h1>La carretera<br /><em>es tuya.</em></h1>
-          <p class="intro-copy">Una tabla, el mar y el último sol del día.<br />No hay prisa. Solo sigue adelante.</p>
-        </main>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#c77854" />
+  <link rel="icon" href="./assets/favicon/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./assets/favicon/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/favicon/apple-touch-icon.png" />
+  <link rel="preload" href="./assets/person.glb" as="fetch" crossorigin="anonymous" />
+  <link rel="preload" href="./assets/skateboard.glb" as="fetch" crossorigin="anonymous" />
+  <title>Skate Chill</title>
+</head>
 
-        <aside class="music-panel" aria-label="Reproductor de música">
-          <div class="music-art" aria-hidden="true"><span>♪</span></div>
-          <div class="music-info">
-            <strong id="music-title">Música</strong>
-            <span id="music-artist">Cargando canciones…</span>
-            <span id="music-status" role="status"></span>
-          </div>
-          <div class="music-controls">
-            <button id="music-play" class="music-play" type="button" aria-label="Reproducir">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play-icon" d="M9 6v12l9-6z"/><path class="pause-icon" d="M7.5 6h3v12h-3zm6 0h3v12h-3z"/></svg>
-            </button>
-            <button id="music-next" class="music-next" type="button" aria-label="Siguiente canción aleatoria" title="Siguiente canción aleatoria"><span aria-hidden="true">▶▏</span></button>
-          </div>
-          <audio id="music-audio" preload="metadata"></audio>
-        </aside>
-        <output class="speed-number" aria-label="Velocidad en kilómetros por hora"><span id="speed">0</span><span class="speed-unit">km/h</span></output>
+<body>
+  <div id="app">
+    <div id="game" style="background-image: url('./assets/loading-scene.jpg')"></div>
+    <div class="interface">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">S<span>✳</span></span><span>SKATE<br />CHILL</span></div>
+        <div class="top-note"><span class="status-dot"></span> UN PASEO AL ATARDECER</div>
+        <div class="session-label">COSTA · 01</div>
+      </header>
 
-        <div class="touch-controls" aria-label="Controles táctiles">
-          <div class="touch-steering">
-            <button type="button" data-action="left" aria-label="Girar a la izquierda">◀</button>
-            <button type="button" data-action="right" aria-label="Girar a la derecha">▶</button>
-          </div>
-          <div class="touch-actions">
-            <button type="button" data-action="reset" aria-label="Reiniciar">↺</button>
-            <button type="button" data-action="manual">MANUAL</button>
-            <button type="button" data-action="brake">FRENAR</button>
-            <button type="button" data-action="boost">ACELERAR</button>
-          </div>
+      <main class="intro">
+        <p class="eyebrow"><span></span> TU MOMENTO, TU RITMO</p>
+        <h1>La carretera<br /><em>es tuya.</em></h1>
+        <p class="intro-copy">Una tabla, el mar y el último sol del día.<br />No hay prisa. Solo sigue adelante.</p>
+      </main>
+
+      <aside class="music-panel" aria-label="Reproductor de música">
+        <div class="music-art" aria-hidden="true"><span>♪</span></div>
+        <div class="music-info">
+          <strong id="music-title">Música</strong>
+          <span id="music-artist">Cargando canciones…</span>
+          <span id="music-status" role="status"></span>
         </div>
+        <div class="music-controls">
+          <button id="music-play" class="music-play" type="button" aria-label="Reproducir">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path class="play-icon" d="M9 6v12l9-6z" />
+              <path class="pause-icon" d="M7.5 6h3v12h-3zm6 0h3v12h-3z" />
+            </svg>
+          </button>
+          <button id="music-next" class="music-next" type="button" aria-label="Siguiente canción aleatoria"
+            title="Siguiente canción aleatoria">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5v11l9-5.5zm10.5 0h2.5v11h-2.5z" /></svg>
+          </button>
+        </div>
+        <audio id="music-audio" preload="metadata"></audio>
+      </aside>
+      <output class="speed-number" aria-label="Velocidad en kilómetros por hora"><span id="speed">0</span><span
+          class="speed-unit">km/h</span></output>
 
-        <footer class="bottom-bar">
-          <div class="controls">
-            <div class="control"><span class="key">W</span><span>IMPULSAR</span></div>
-            <div class="control"><span class="key">S</span><span>FRENAR</span></div>
-            <div class="control"><span class="key">A</span><span class="key">D</span><span>GIRAR</span></div>
-            <div class="control"><span class="key">SHIFT</span><span>ACELERAR</span></div>
-            <div class="control"><span class="key">M</span><span>MANUAL</span></div>
-            <div class="control"><span class="key key-wide">ESPACIO</span><span>OLLIE</span></div>
-            <div class="control"><span class="key">R</span><span>REINICIAR</span></div>
-          </div>
-          <div class="footer-note">MANTÉN ESPACIO Y SUELTA PARA SALTAR <span>↗</span></div>
-        </footer>
+      <div class="touch-controls" aria-label="Controles táctiles">
+        <div class="touch-joystick" aria-label="Control de dirección" role="application">
+          <div class="touch-joystick-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <button type="button" data-action="reset" aria-label="Reiniciar">↺</button>
+          <button type="button" data-action="manual">MANUAL</button>
+          <button type="button" data-action="brake" aria-label="Frenar">
+            <svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2" />
+              <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+              <path d="M12 3a9 9 0 0 1 8.5 6M20.5 15A9 9 0 0 1 12 21M3.5 15A9 9 0 0 1 12 3" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span>Frenar</span>
+          </button>
+          <button type="button" data-action="boost" aria-label="Acelerar">
+            <svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.5 6.5L12 12l-5.5 5.5M12.5 6.5L18 12l-5.5 5.5" fill="none" stroke="currentColor"
+                stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>Acelerar</span>
+          </button>
+        </div>
       </div>
-      <section id="welcome" class="welcome" aria-labelledby="welcome-title">
-        <div class="welcome-card">
-          <p class="welcome-eyebrow">SKATE CHILL · COSTA AL ATARDECER</p>
-          <h1 id="welcome-title">La carretera<br /><em>es tuya.</em></h1>
-          <p class="welcome-copy">Una tabla, el mar y el último sol del día. No hay prisa: solo sigue adelante.</p>
-          <p class="welcome-hint">En móvil, mantén los botones para girar, acelerar o frenar. También puedes tocar un lado, deslizar arriba o abajo y dar un doble toque para saltar.</p>
-          <p class="welcome-music">Controla la música desde el reproductor de arriba.</p>
-          <p id="welcome-video-status" class="welcome-music" role="status"></p>
-          <button id="start" type="button" disabled>Cargando el paseo…</button>
+
+      <footer class="bottom-bar">
+        <div class="controls">
+          <div class="control"><span class="key">W</span><span>IMPULSAR</span></div>
+          <div class="control"><span class="key">S</span><span>FRENAR</span></div>
+          <div class="control"><span class="key">A</span><span class="key">D</span><span>GIRAR</span></div>
+          <div class="control"><span class="key">SHIFT</span><span>ACELERAR</span></div>
+          <div class="control"><span class="key">M</span><span>MANUAL</span></div>
+          <div class="control"><span class="key key-wide">ESPACIO</span><span>OLLIE</span></div>
+          <div class="control"><span class="key">R</span><span>REINICIAR</span></div>
         </div>
-      </section>
-      <div id="error" role="alert" hidden></div>
+        <div class="footer-note">MANTÉN ESPACIO Y SUELTA PARA SALTAR <span>↗</span></div>
+      </footer>
     </div>
-    <script type="module" src="./src/main.js"></script>
-  </body>
+    <section id="welcome" class="welcome" aria-labelledby="welcome-title">
+      <div class="welcome-card">
+        <p class="welcome-eyebrow">SKATE CHILL · COSTA AL ATARDECER</p>
+        <h1 id="welcome-title">La carretera<br /><em>es tuya.</em></h1>
+        <p class="welcome-copy">Una tabla, el mar y el último sol del día. No hay prisa: solo sigue adelante.</p>
+        <p class="welcome-hint">En móvil, mantén los botones para girar, acelerar o frenar. También puedes tocar un
+          lado, deslizar arriba o abajo y dar un doble toque para saltar.</p>
+        <p class="welcome-music">Controla la música desde el reproductor de arriba.</p>
+        <p id="welcome-video-status" class="welcome-music" role="status"></p>
+        <button id="start" type="button" disabled>Cargando el paseo…</button>
+      </div>
+    </section>
+    <div id="preloader" class="preloader" role="status" aria-live="polite" aria-label="Cargando el juego">
+      <div class="preloader-content">
+        <svg class="preloader-fig" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="preloader-track" cx="32" cy="32" r="26" />
+          <circle class="preloader-arc" cx="32" cy="32" r="26" />
+        </svg>
+        <span class="preloader-text">Cargando…</span>
+      </div>
+    </div>
+    <div id="error" role="alert" hidden></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+
 </html>
