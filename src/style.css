@@ -63,6 +63,7 @@ body,
 .playing .interface .touch-controls,
 .playing .interface .speed-number {
   visibility: visible;
+
 }
 
 .welcome {
@@ -718,6 +719,7 @@ h1 em {
     align-items: flex-end;
     gap: 12px;
     pointer-events: none;
+    opacity: 60%;
   }
 
   .touch-joystick {
