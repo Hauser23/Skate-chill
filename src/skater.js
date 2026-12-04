@@ -47,7 +47,7 @@ function addShoulderHair(model, head, wind) {
   const positions = [], colors = [], flex = [], indices = [];
   const vertex = new THREE.Vector3();
   const color = new THREE.Color();
-  const strands = 36, segments = 5;
+  const strands = 36, segments = 10;
   model.updateWorldMatrix(true, true);
   for (let strand = 0; strand < strands; strand++) {
     const angle = -1.68 + 3.36 * (strand + 0.5) / strands;
@@ -56,15 +56,23 @@ function addShoulderHair(model, head, wind) {
     const first = positions.length / 3;
     for (let row = 0; row <= segments; row++) {
       const t = row / segments;
-      const spread = 0.085 + t * 0.025;
-      const back = 0.10 + t * 0.015;
-      const halfWidth = 0.095 * (1 - 0.18 * t);
+      const tip = Math.max(0, (t - 0.55) / 0.45);
+      const tipCurl = tip * tip * (3 - 2 * tip);
+      const curlPhase = strand * 2.15 + tip * Math.PI * 2.4;
+      const tipVolume = tipCurl * (0.022 + 0.01 * Math.sin(strand * 1.7));
+      const radialCurl = Math.sin(curlPhase) * 0.016 * tipCurl + tipVolume;
+      const tangentCurl = Math.cos(curlPhase) * 0.014 * tipCurl;
+      const lift = (1 - Math.cos(curlPhase * 0.85)) * 0.012 * tipCurl;
+      const spread = 0.085 + t * 0.025 + radialCurl;
+      const back = 0.10 + t * 0.015 + radialCurl;
+      const halfWidth = 0.095 * (1 - 0.14 * t + 0.12 * tipCurl);
       for (const edge of [-1, 1]) {
-        const a = angle + edge * halfWidth;
+        const a = angle + edge * halfWidth + tangentCurl * 2.5;
+        const twist = edge * 0.006 * tipCurl;
         vertex.set(
           Math.sin(a) * spread,
-          1.72 - length * t + 0.008 * Math.cos(angle * 2),
-          0.045 - Math.cos(a) * back + 0.007 * Math.sin(strand * 1.3 + t * 3) * t,
+          1.72 - length * t + 0.008 * Math.cos(angle * 2) + lift + twist * Math.sin(curlPhase),
+          0.045 - Math.cos(a) * back + 0.007 * Math.sin(strand * 1.3 + t * 3) * t + twist * Math.cos(curlPhase),
         );
         model.localToWorld(vertex);
         head.worldToLocal(vertex);
