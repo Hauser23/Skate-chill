@@ -7,7 +7,7 @@ const roadWidth = 12;
 const segments = CHUNK_LENGTH * 2;
 const sunOffset = new THREE.Vector3(21, 32, -298);
 
-function updateGeometry(geometry, vertices, uvs, indices, colors) {
+function updateGeometry(geometry, vertices, uvs, indices, colors, computeNormals = true) {
   const attributes = { position: vertices, uv: uvs };
   if (colors) attributes.color = colors;
   for (const [name, values] of Object.entries(attributes)) {
@@ -20,7 +20,7 @@ function updateGeometry(geometry, vertices, uvs, indices, colors) {
     }
   }
   if (!geometry.index) geometry.setIndex(indices);
-  geometry.computeVertexNormals();
+  if (computeNormals) geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -339,11 +339,15 @@ function terrain(scene, side, zStart, zEnd, material, mesh, decorative = false, 
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
-  updateGeometry(mesh.geometry, vertices, uvs, indices);
+  updateGeometry(mesh.geometry, vertices, uvs, indices, null, !detailed);
   if (detailed) {
     const normal = mesh.geometry.getAttribute('normal');
-    normal.array.set(normals);
-    normal.needsUpdate = true;
+    if (normal) {
+      normal.array.set(normals);
+      normal.needsUpdate = true;
+    } else {
+      mesh.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    }
   }
   const relief = mesh.geometry.getAttribute('relief');
   if (relief) {

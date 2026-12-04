@@ -83,7 +83,8 @@ export class SkatePhysics {
       !input.push && !input.boost && !input.brake && !this.charging && this.pushTimer === 0 ? 1 : 0;
     this.manual += (manualTarget - this.manual) * (1 - Math.exp(-p.manualResponse * dt));
 
-    const steering = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const digitalSteering = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const steering = input.steer ? input.steer : digitalSteering;
     const turnTarget = steering * (this.grounded ? 1 : p.airSteeringFactor);
     this.turn += (turnTarget - this.turn) * (1 - Math.exp(-p.steeringResponse * dt));
     const steeringFactor = Math.max(p.minSteeringFactor, Math.min(1, this.speed / p.maxSpeed));

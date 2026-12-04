@@ -3,8 +3,10 @@
  */
 export function createTouchJoystick(element, knob, controls, isPlaying = () => true) {
   const source = 'joystick';
+  const maxTurnStrength = 0.5;
   let pointerId = null;
   let activeDirection = null;
+  let cachedRect = null;
 
   function setDirection(nextDirection) {
     if (nextDirection === activeDirection) return;
@@ -14,7 +16,7 @@ export function createTouchJoystick(element, knob, controls, isPlaying = () => t
   }
 
   function updateFromPoint(clientX, clientY) {
-    const rect = element.getBoundingClientRect();
+    const rect = cachedRect ?? element.getBoundingClientRect();
     const radius = rect.width * 0.5;
     if (radius <= 0) return;
     const maxOffset = radius * 0.56;
@@ -31,15 +33,23 @@ export function createTouchJoystick(element, knob, controls, isPlaying = () => t
     knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
 
     const deadzone = maxOffset * 0.2;
-    if (dx < -deadzone) setDirection('left');
-    else if (dx > deadzone) setDirection('right');
-    else setDirection(null);
+    if (Math.abs(dx) <= deadzone) {
+      controls.setSteer?.(0);
+      setDirection(null);
+      return;
+    }
+    const normalized = Math.min(1, (Math.abs(dx) - deadzone) / (maxOffset - deadzone));
+    const steer = Math.sign(-dx) * Math.pow(normalized, 1.35) * maxTurnStrength;
+    controls.setSteer?.(steer);
+    setDirection(dx < 0 ? 'left' : 'right');
   }
 
   function clear() {
     pointerId = null;
+    cachedRect = null;
     element.dataset.active = 'false';
     knob.style.transform = '';
+    controls.setSteer?.(0);
     setDirection(null);
   }
 
@@ -47,6 +57,7 @@ export function createTouchJoystick(element, knob, controls, isPlaying = () => t
     if (!isPlaying() || event.button !== 0 || pointerId !== null) return;
     event.preventDefault();
     pointerId = event.pointerId;
+    cachedRect = element.getBoundingClientRect();
     element.setPointerCapture?.(event.pointerId);
     element.dataset.active = 'true';
     updateFromPoint(event.clientX, event.clientY);

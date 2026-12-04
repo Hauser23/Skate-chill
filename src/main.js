@@ -102,8 +102,8 @@ async function startGame() {
   const camera = new THREE.PerspectiveCamera(cameraFov, window.innerWidth / window.innerHeight, 0.1, 1200);
   const boostEffects = createBoostEffects(scene);
   const composer = new EffectComposer(renderer);
-  composer.renderTarget1.samples = mobile ? 2 : 4;
-  composer.renderTarget2.samples = mobile ? 2 : 4;
+  composer.renderTarget1.samples = mobile ? 0 : 4;
+  composer.renderTarget2.samples = mobile ? 0 : 4;
   composer.addPass(new RenderPass(scene, camera));
   const planet = new ShaderPass({
     uniforms: {

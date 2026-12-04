@@ -1,6 +1,7 @@
 export function createInputState(player, reset) {
-  const input = { push: false, brake: false, left: false, right: false, manual: false, boost: false };
-  const active = new Map([...Object.keys(input), 'ollie', 'reset'].map((action) => [action, new Set()]));
+  const booleanActions = ['push', 'brake', 'left', 'right', 'manual', 'boost'];
+  const input = { push: false, brake: false, left: false, right: false, manual: false, boost: false, steer: 0 };
+  const active = new Map([...booleanActions, 'ollie', 'reset'].map((action) => [action, new Set()]));
 
   function press(action, source) {
     const sources = active.get(action);
@@ -26,12 +27,17 @@ export function createInputState(player, reset) {
     }
   }
 
+  function setSteer(value) {
+    input.steer = value;
+  }
+
   function clear() {
     for (const sources of active.values()) sources.clear();
-    for (const action of Object.keys(input)) input[action] = false;
+    for (const action of booleanActions) input[action] = false;
+    input.steer = 0;
     player.charging = false;
     player.charge = 0;
   }
 
-  return { input, press, release, clear };
+  return { input, press, release, setSteer, clear };
 }
