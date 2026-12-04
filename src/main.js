@@ -46,7 +46,7 @@ async function startGame() {
   const scene = new THREE.Scene();
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const quality = createRenderQuality(mobile, window.devicePixelRatio);
-  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(quality.pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -102,8 +102,8 @@ async function startGame() {
   const camera = new THREE.PerspectiveCamera(cameraFov, window.innerWidth / window.innerHeight, 0.1, 1200);
   const boostEffects = createBoostEffects(scene);
   const composer = new EffectComposer(renderer);
-  composer.renderTarget1.samples = mobile ? 0 : 4;
-  composer.renderTarget2.samples = mobile ? 0 : 4;
+  composer.renderTarget1.samples = mobile ? 2 : 4;
+  composer.renderTarget2.samples = mobile ? 2 : 4;
   composer.addPass(new RenderPass(scene, camera));
   const planet = new ShaderPass({
     uniforms: {
