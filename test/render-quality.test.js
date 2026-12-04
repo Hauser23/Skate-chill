@@ -12,13 +12,14 @@ function advance(quality, from, duration, interval) {
 
 test('mobile resolution falls when frames are slow and recovers gradually', () => {
   const quality = createRenderQuality(true, 3);
-  assert.equal(quality.pixelRatio, 0.85);
-  assert.ok(Math.abs(advance(quality, 0, 2040, 40) - 0.7) < 1e-9);
-  advance(quality, 2080, 2040, 40);
-  advance(quality, 4160, 2040, 40);
-  assert.equal(quality.pixelRatio, 0.5);
-  assert.equal(advance(quality, 6240, 2048, 16), null);
-  assert.ok(Math.abs(advance(quality, 8304, 2048, 16) - 0.6) < 1e-9);
+  assert.equal(quality.pixelRatio, 1.5);
+  assert.ok(Math.abs(advance(quality, 0, 2000, 40) - 1.4) < 1e-9);
+  for (let i = 1; i < 5; i++) {
+    advance(quality, i * 2040, 2000, 40);
+  }
+  assert.equal(quality.pixelRatio, 1);
+  assert.equal(advance(quality, 5 * 2040, 2000, 16), null);
+  assert.ok(Math.abs(advance(quality, 5 * 2040 + 2016, 2000, 16) - 1.1) < 1e-9);
 });
 
 test('pauses do not reduce resolution and desktop resolution stays unchanged', () => {
@@ -35,5 +36,5 @@ test('pauses do not reduce resolution and desktop resolution stays unchanged', (
 test('very slow frames still trigger resolution reduction', () => {
   const quality = createRenderQuality(true, 2);
   advance(quality, 0, 2000, 1000);
-  assert.ok(Math.abs(quality.pixelRatio - 0.7) < 1e-9);
+  assert.ok(Math.abs(quality.pixelRatio - 1.4) < 1e-9);
 });

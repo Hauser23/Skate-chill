@@ -1,5 +1,5 @@
 export function createRenderQuality(mobile, devicePixelRatio) {
-  const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 0.85 : 2);
+  const maxRatio = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
   let ratio = maxRatio;
   let start = null;
   let last = null;
@@ -27,7 +27,7 @@ export function createRenderQuality(mobile, devicePixelRatio) {
     const fps = frames * 1000 / elapsed;
     let next = ratio;
     if (fps < 50) {
-      next = Math.max(Math.min(0.5, maxRatio), ratio - 0.15);
+      next = Math.max(Math.min(1, maxRatio), ratio - 0.1);
       fastWindows = 0;
     } else if (fps >= 58) {
       fastWindows++;
