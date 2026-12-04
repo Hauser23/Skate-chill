@@ -278,6 +278,7 @@ async function startGame() {
       error.hidden = false;
     });
     playing = true;
+    quality.reset();
     clearControls();
     player.setStartSpeed();
     document.body.classList.add('playing');
@@ -322,6 +323,7 @@ async function startGame() {
 
   reset();
   window.dispatchEvent(new Event('resize'));
+  renderer.compile(scene, camera);
   startButton.disabled = false;
   startButton.textContent = 'Empezar el paseo';
   let lastTime = performance.now();
