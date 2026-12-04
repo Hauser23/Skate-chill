@@ -86,8 +86,9 @@ export function addCharacterWind(material, wind, part) {
       transformed.x += dot(normalize(modelMatrix[0].xyz), seaDirection) * windGust * windWeight;
       transformed.z += dot(normalize(modelMatrix[2].xyz), seaDirection) * windGust * windWeight;
       ${part === 'top' ? `
+      float frontMask = 1.0 - smoothstep(-0.02, 0.06, position.z) * 0.9;
       float hem = (1.0 - smoothstep(0.96, 1.32, position.y)) *
-        (1.0 - smoothstep(0.24, 0.32, abs(position.x)));
+        (1.0 - smoothstep(0.24, 0.32, abs(position.x))) * frontMask;
       float sleeves = smoothstep(0.21, 0.28, abs(position.x)) *
         (1.0 - smoothstep(0.31, 0.34, abs(position.x)));
       float flutter = sin(windTime * 4.0 + position.x * 17.0 + position.y * 8.0) * ${config.character.shirtFlutter.toFixed(5)};
