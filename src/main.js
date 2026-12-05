@@ -179,8 +179,10 @@ async function startGame() {
   const gestures = createTouchGestures(controls, () => window.innerWidth);
   const input = controls.input;
   const demoInput = { push: true, brake: false, left: false, right: false, manual: false, boost: false };
-  const keyMap = { KeyW: 'push', KeyS: 'brake', KeyA: 'left', KeyD: 'right', KeyM: 'manual',
-    ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'ollie', KeyR: 'reset' };
+  const keyMap = {
+    KeyW: 'push', KeyS: 'brake', KeyA: 'left', KeyD: 'right', KeyM: 'manual',
+    ShiftLeft: 'boost', ShiftRight: 'boost', Space: 'ollie', KeyR: 'reset'
+  };
   const pointers = new Map();
   const touchButtons = document.querySelectorAll('.touch-controls [data-action]');
   const joystickElement = document.querySelector('.touch-joystick');
@@ -366,3 +368,4 @@ async function startGame() {
   }
   requestAnimationFrame(frame);
 }
+

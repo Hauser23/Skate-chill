@@ -368,7 +368,7 @@ h1 em {
   display: grid;
   place-items: center;
   color: #fff;
-  font-size: 34px;
+  font-size: 50px;
   text-shadow: 0 2px 8px rgba(0, 0, 0, .22);
 }
 
@@ -394,6 +394,8 @@ h1 em {
   color: rgba(255, 241, 220, .76);
   font-size: 10px;
   line-height: 1.3;
+  display: none;
+  opacity: 0%;
 }
 
 .music-info #music-status {
@@ -401,6 +403,7 @@ h1 em {
   color: #ffe0ad;
   font-size: 9px;
   line-height: 1.3;
+  display: none;
 }
 
 .music-info #music-status:empty {
@@ -463,7 +466,41 @@ h1 em {
 .music-next {
   width: 24px;
   height: 32px;
-  font-size: 12px;
+  font-size: 18px;
+}
+
+.volume-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  margin-top: 15px;
+  width: 100%;
+  height: 5px;
+  border-radius: 20px;
+  background: linear-gradient(to right,
+      #813cff 0%,
+      #d18aff var(--volume-progress, 40%),
+      rgba(255, 255, 255, 0.35) var(--volume-progress, 40%),
+      rgba(255, 255, 255, 0.35) 100%);
+  outline: none;
+  cursor: pointer;
+}
+
+.volume-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #dfb5ff;
+  border: 2px solid white;
+  box-shadow: 0 0 10px rgba(190, 120, 255, 0.8);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #dfb5ff;
+  border: 2px solid white;
 }
 
 .speed-number {
@@ -687,14 +724,14 @@ h1 em {
   }
 
   .music-controls {
-    gap: 10px;
+    gap: 20px;
     padding-left: 14px;
     border-left: 1px solid rgba(255, 255, 255, .28);
   }
 
   .music-controls .music-play {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     background: #fff;
     color: #543734;
   }
@@ -709,6 +746,13 @@ h1 em {
     height: 36px;
     color: #fff;
     font-size: 15px;
+  }
+
+  #volume-slider {
+    /* width: 100px;*/
+    height: 4px;
+    cursor: pointer;
+    accent-color: #ffffff;
   }
 
   .touch-controls {

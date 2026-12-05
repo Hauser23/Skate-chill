@@ -98,4 +98,21 @@ export function createMusicPlayer() {
   document.addEventListener('click', resumeOnInteraction);
   document.addEventListener('keydown', resumeOnInteraction);
   selectRandomTrack();
+
+
+  const volumeSlider = document.querySelector('#volume-slider');
+
+  if (volumeSlider) {
+    function updateVolume() {
+      const value = Number(volumeSlider.value);
+
+      audio.volume = value / 100;
+      volumeSlider.style.setProperty('--volume-progress', `${value}%`);
+    }
+
+    volumeSlider.addEventListener('input', updateVolume);
+    updateVolume();
+  }
+
 }
+
