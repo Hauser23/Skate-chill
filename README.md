@@ -4,9 +4,6 @@ Un juego de skate 3D para navegador: recorre una carretera costera al atardecer,
 
 <img width="1290" height="574" alt="image" src="https://github.com/user-attachments/assets/cf8fb858-31f0-4851-a6dd-1bb07297c2e8" />
 
-<img width="1270" height="836" alt="image" src="https://github.com/user-attachments/assets/7446b5c7-f2ec-4a9d-8d12-00b79c4d1bcc" />
-
-
 ## Tecnologías
 
 - **JavaScript y HTML/CSS** para la interfaz y los controles.
