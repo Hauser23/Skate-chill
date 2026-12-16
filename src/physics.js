@@ -26,6 +26,9 @@ export class SkatePhysics {
     this.setStartSpeed();
     this.manual = 0;
     this.landing = 0;
+    this.ollieStrength = 0;
+    this.airTime = 0;
+    this.timeToLand = 0;
     this.normal = { x: 0, y: 1, z: 0 };
   }
 
@@ -50,6 +53,9 @@ export class SkatePhysics {
       this.grounded = false;
       this.pushTimer = 0;
       this.pushApplied = false;
+      this.ollieStrength = 1;
+      this.airTime = 0;
+      this.timeToLand = 0;
     }
     this.charging = false;
     this.charge = 0;
@@ -111,7 +117,8 @@ export class SkatePhysics {
       if (!this.cruising || input.brake) this.speed -= (p.rollingFriction + this.manual * p.manualDrag) * dt;
       if (input.brake) this.speed -= p.brake * dt;
     }
-    if (!this.cruising || input.brake) this.speed -= p.airResistance * this.speed * this.speed * dt;
+    // Airborne speed is preserved: only the rider's controls (brake/steer) may slow it.
+    if (this.grounded && (!this.cruising || input.brake)) this.speed -= p.airResistance * this.speed * this.speed * dt;
     this.speed = clamp(this.speed, 0, speedLimit);
     if (this.speed >= p.maxSpeed) this.cruising = true;
     else if (this.speed === 0) this.cruising = false;
@@ -131,15 +138,24 @@ export class SkatePhysics {
     if (this.grounded && floor < this.y - p.maxGroundDrop) {
       this.grounded = false;
       this.verticalSpeed = 0;
+      this.airTime = 0;
+      this.timeToLand = 0;
     }
     if (!this.grounded) {
       this.verticalSpeed -= p.gravity * dt;
       this.y += this.verticalSpeed * dt;
+      this.airTime += dt;
+      // Lets the rig brace for contact instead of snapping into the landing pose.
+      this.timeToLand = this.verticalSpeed <= 0
+        ? Math.max(0, (this.y - floor) / Math.max(-this.verticalSpeed, 1e-3))
+        : 0;
       if (this.y <= floor && this.verticalSpeed <= 0) {
         const impact = -this.verticalSpeed;
         this.y = floor;
         this.verticalSpeed = 0;
         this.grounded = true;
+        this.airTime = 0;
+        this.timeToLand = 0;
         this.landing = Math.min(1, impact * p.landingDamping);
         if (Math.abs(this.turn) > p.hardLandingThreshold) this.speed *= p.hardLandingSpeedFactor;
       }

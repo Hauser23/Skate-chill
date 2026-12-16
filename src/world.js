@@ -32,7 +32,7 @@ function stripGeometry(left, right, zStart, zEnd, yOffset = 0, geometry = new TH
     const x = roadCenter(z);
     for (const edge of [left, right]) {
       vertices.push(x + edge, roadHeight(z) + yOffset, z);
-      uvs.push(edge / 5, z / 5);
+      uvs.push(edge / 6, z / 6);
     }
     if (i < segments) {
       const n = i * 2;
@@ -488,7 +488,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false
   scene.add(sunlight, sunlight.target);
 
   const roadMaterial = new THREE.MeshStandardMaterial({
-    color: '#817770', map: asphalt, roughness: 1,
+    color: '#ffffff', map: asphalt, roughness: 1,
   });
   const yellow = new THREE.MeshStandardMaterial({ color: '#d8a44e', roughness: 1 });
   const white = new THREE.MeshStandardMaterial({ color: '#c7b5a0', roughness: 1 });

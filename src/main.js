@@ -72,7 +72,7 @@ async function startGame() {
   const textureLoader = new THREE.TextureLoader();
   const [sky, asphalt, ground, person, board] = await Promise.all([
     new HDRLoader().loadAsync(assetUrl('coastal-sunset.hdr')),
-    textureLoader.loadAsync(assetUrl('asphalt.jpg')),
+    textureLoader.loadAsync(assetUrl('street-asphalt-dark.jpg?v=4')),
     textureLoader.loadAsync(assetUrl('dry-ground.jpg')),
     gltfLoader.loadAsync(assetUrl('person.glb')),
     gltfLoader.loadAsync(assetUrl('skateboard.glb')),
@@ -87,8 +87,8 @@ async function startGame() {
   ocean.wrapS = THREE.MirroredRepeatWrapping;
   for (const map of [asphalt, ground]) {
     map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    map.wrapS = map.wrapT = map === asphalt ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+    map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
   }
   const wind = createWind();
   const world = createWorld(scene, { sky, asphalt, ground, ocean, mobile });
@@ -195,6 +195,7 @@ async function startGame() {
   function reset() {
     gestures.clear();
     player.reset();
+    skater.reset();
     boostEffects.reset();
     cameraHeading.value = 0;
     updateCamera(1, true);
@@ -314,10 +315,12 @@ async function startGame() {
       groundHeight + c.height + jumpHeight * c.jumpFollow - forwardLead * slope,
       player.z + Math.cos(cameraHeading.value) * c.distance - Math.cos(player.heading) * forwardLead,
     );
+    if (!instant) cameraPosition.y -= (player.landing || 0) * c.landingPunch;
     camera.position.lerp(cameraPosition, instant ? 1 : 1 - Math.exp(-c.followResponse * dt));
+    const airborneLead = player.grounded ? 0 : THREE.MathUtils.clamp(player.verticalSpeed / 4, -1, 1) * c.jumpLook;
     target.set(
       player.x - Math.sin(cameraHeading.value) * c.lookAhead,
-      player.y + c.lookHeight,
+      player.y + c.lookHeight + airborneLead,
       player.z - Math.cos(cameraHeading.value) * c.lookAhead,
     );
     camera.lookAt(target);

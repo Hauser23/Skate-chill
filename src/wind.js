@@ -18,13 +18,14 @@ export function createWind() {
   };
 }
 
-export function updateShirtWind(wind, dt, time, speed, direction) {
+export function updateShirtWind(wind, dt, time, speed, direction, lift = 0) {
   const c = config.character;
   const w = config.wind;
+  const air = Math.min(Math.max(lift, 0), 1);
   const speedRatio = Math.min(Math.max(speed / config.physics.maxSpeed, 0), 1);
   const gust = Math.sin(time * 1.6) * 0.7 + Math.sin(time * 2.7) * 0.3;
-  const target = c.shirtWindBase + speedRatio * c.shirtWindSpeed + gust * c.shirtWindGust;
-  const hairTarget = w.hairBase + speedRatio * w.hairSpeed + gust * w.hairGust;
+  const target = c.shirtWindBase + speedRatio * c.shirtWindSpeed + gust * c.shirtWindGust + air * c.shirtWindJump;
+  const hairTarget = w.hairBase + speedRatio * w.hairSpeed + gust * w.hairGust + air * w.jumpLift;
   let remaining = dt;
   while (remaining > 0) {
     const step = Math.min(remaining, 1 / 120);

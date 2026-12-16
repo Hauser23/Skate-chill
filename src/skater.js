@@ -228,17 +228,24 @@ export function createSkater(person, board, wind) {
   }));
   const c = config.character;
   let crouch = c.baseCrouch, lean = 0, pushStance = 0, boostPose = 0, olliePose = 0, takeoffTime = 0, wasGrounded = true;
+  let ollieStrength = 0, airTime = 0, landTime = 0, boardPitch = 0, ollieActive = false, armBlend = 0;
   const origin = new THREE.Vector3(), end = new THREE.Vector3(), target = new THREE.Vector3();
   const from = new THREE.Vector3(), to = new THREE.Vector3();
   const footTarget = new THREE.Vector3(), footPosition = new THREE.Vector3(), ankleOffset = new THREE.Vector3();
   const hip = new THREE.Vector3(), knee = new THREE.Vector3(), axis = new THREE.Vector3();
-  const pole = new THREE.Vector3(), kneeTarget = new THREE.Vector3(), ankleTarget = new THREE.Vector3();
+  const pole = new THREE.Vector3(), poleBias = new THREE.Vector3();
+  const kneeTarget = new THREE.Vector3(), ankleTarget = new THREE.Vector3();
   const pushOffset = new THREE.Vector3();
   const parentRotation = new THREE.Quaternion(), rotation = new THREE.Quaternion();
   const modelRotation = new THREE.Quaternion(), partialRotation = new THREE.Quaternion();
+  const armBind = new Map([[joints.leftArm, joints.leftArm.quaternion.clone()],
+    [joints.rightArm, joints.rightArm.quaternion.clone()]]);
+  const armTarget = new THREE.Quaternion(), axisZ = new THREE.Vector3(0, 0, 1), axisX = new THREE.Vector3(1, 0, 0);
+  const armTwistZ = new THREE.Quaternion(), armTwistX = new THREE.Quaternion();
   const headForward = new THREE.Vector3();
   const boardUp = new THREE.Vector3(0, 1, 0);
   const shirtDirection = new THREE.Vector3();
+  const shirtWindDirection = new THREE.Vector3();
   root.updateMatrixWorld(true);
   const deckRotation = deck.getWorldQuaternion(new THREE.Quaternion()).invert();
   const footRotations = new Map([joints.leftFoot, joints.rightFoot].map((foot) => [
@@ -258,7 +265,7 @@ export function createSkater(person, board, wind) {
     joint.quaternion.premultiply(rotation);
     model.updateWorldMatrix(true, true);
   };
-  const aimLegAt = (thigh, calf, desired) => {
+  const aimLegAt = (thigh, calf, desired, kneeBias = 0) => {
     thigh.getWorldPosition(hip);
     calf.getWorldPosition(knee);
     ankle(calf, end);
@@ -272,6 +279,10 @@ export function createSkater(person, board, wind) {
     ankleTarget.copy(hip).addScaledVector(axis, distance);
     model.getWorldQuaternion(modelRotation);
     pole.set(0, 0, 1).applyQuaternion(modelRotation).projectOnPlane(axis);
+    if (kneeBias) {
+      poleBias.set(0, kneeBias, 0).applyQuaternion(modelRotation);
+      pole.add(poleBias).projectOnPlane(axis);
+    }
     if (pole.lengthSq() < 1e-8) pole.set(1, 0, 0).applyQuaternion(modelRotation).projectOnPlane(axis);
     pole.normalize();
     const along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance) / (2 * distance);
@@ -281,7 +292,7 @@ export function createSkater(person, board, wind) {
     ankle(calf, end);
     aimJoint(calf, end, ankleTarget);
   };
-  const placeFoot = (thigh, calf, foot, truck, offset) => {
+  const placeFoot = (thigh, calf, foot, truck, offset, kneeBias = 0) => {
     ankle(calf, ankleOffset);
     foot.getWorldPosition(footPosition);
     ankleOffset.sub(footPosition);
@@ -292,7 +303,7 @@ export function createSkater(person, board, wind) {
       footTarget.add(pushOffset);
     }
     target.copy(footTarget).add(ankleOffset);
-    aimLegAt(thigh, calf, target);
+    aimLegAt(thigh, calf, target, kneeBias);
     foot.position.copy(foot.parent.worldToLocal(footTarget));
     foot.parent.getWorldQuaternion(parentRotation).invert();
     rotation.setFromAxisAngle(boardUp, (c.pushYaw - c.rideYaw) * pushStance);
@@ -334,6 +345,21 @@ export function createSkater(person, board, wind) {
   };
   return {
     root,
+    reset() {
+      crouch = c.baseCrouch;
+      lean = 0;
+      pushStance = 0;
+      boostPose = 0;
+      olliePose = 0;
+      takeoffTime = 0;
+      wasGrounded = true;
+      ollieStrength = 0;
+      airTime = 0;
+      landTime = 0;
+      boardPitch = 0;
+      ollieActive = false;
+      armBlend = 0;
+    },
     update(dt, time, player, input = {}) {
       for (const pose of bindPose) {
         pose.joint.position.copy(pose.position);
@@ -342,57 +368,136 @@ export function createSkater(person, board, wind) {
       mixer.update(dt);
       joints.leftArm.position.y *= c.shoulderWidth;
       joints.rightArm.position.y *= c.shoulderWidth;
-      shirtDirection.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(modelRotation)).normalize();
-      updateShirtWind(wind, dt, time, player.speed, shirtDirection);
-      const charge = player.charging ? player.charge / config.physics.maxChargeTime : 0;
+
+      const airborne = !player.grounded;
+      const charging = player.charging && player.grounded;
+      const charge = charging ? Math.min(player.charge / config.physics.maxChargeTime, 1) : 0;
       const speed = Math.min(player.speed / config.physics.maxSpeed, 1);
+      const verticalSpeed = player.verticalSpeed || 0;
+      const airLift = airborne ? Math.min(Math.abs(verticalSpeed) / 3.5, 1) : 0;
+      shirtDirection.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(modelRotation)).normalize();
+      shirtWindDirection.copy(shirtDirection);
+      if (airLift) shirtWindDirection.y += airLift * c.airWindLift;
+      updateShirtWind(wind, dt, time, player.speed, shirtWindDirection, airLift);
+
       const balance = Math.sin(time * c.swayFrequency) * (c.idleSway + speed * c.speedSway);
       const manual = player.manual;
-      manualPivot.rotation.x = manual * (config.physics.manualPitch + Math.sin(time * c.manualSwayFrequency) * c.manualSway);
+      const manualPitch = manual * (config.physics.manualPitch + Math.sin(time * c.manualSwayFrequency) * c.manualSway);
       const pushPhase = 1 - player.pushTimer / config.physics.pushInterval;
       const push = player.grounded && player.pushTimer > 0 ? Math.sin(Math.PI * pushPhase) : 0;
       const pushTarget = player.grounded && player.pushTimer > 0 ? 1 : 0;
       pushStance += (pushTarget - pushStance) * (1 - Math.exp(-c.pushStanceResponse * dt));
       const boostTarget = input.boost && player.grounded && !input.brake && !player.charging && player.pushTimer === 0 ? 1 : 0;
       boostPose += (boostTarget - boostPose) * (1 - Math.exp(-c.poseResponse * dt));
-      olliePose += ((player.charging || !player.grounded ? 1 : 0) - olliePose) * (1 - Math.exp(-c.poseResponse * dt));
+      olliePose += ((charging || airborne ? 1 : 0) - olliePose) * (1 - Math.exp(-c.poseResponse * dt));
       model.rotation.y = THREE.MathUtils.lerp(c.rideYaw, c.pushYaw, pushStance);
-      if (wasGrounded && !player.grounded && player.verticalSpeed > 0) takeoffTime = c.takeoffStretchTime;
+
+      if (wasGrounded && airborne && verticalSpeed > 0) {
+        ollieStrength = THREE.MathUtils.clamp(player.ollieStrength ?? 0.6, 0, 1);
+        ollieActive = true;
+        takeoffTime = c.takeoffStretchTime * (0.7 + 0.5 * ollieStrength);
+        airTime = 0;
+      }
+      if (!wasGrounded && player.grounded) {
+        landTime = c.landingRecoverTime;
+        ollieActive = false;
+      }
       wasGrounded = player.grounded;
+      if (airborne) airTime += dt;
+      landTime = Math.max(0, landTime - dt);
       takeoffTime = Math.max(0, takeoffTime - dt);
-      const targetCrouch = takeoffTime > 0 ? 0 : player.grounded
-        ? c.baseCrouch + speed * c.speedCrouch + (input.brake ? c.brakeCrouch : 0) +
+
+      const timeToLand = airborne && verticalSpeed <= 0 && Number.isFinite(player.timeToLand)
+        ? Math.max(0, player.timeToLand) : 1;
+      const preLand = airborne && verticalSpeed <= 0
+        ? 1 - THREE.MathUtils.smoothstep(timeToLand, 0, c.preLandWindow) : 0;
+      // The ollie pose stays on for the whole flight: a short fade-in at takeoff,
+      // a short fade-out just before contact.
+      const apexFadeIn = THREE.MathUtils.smoothstep(airTime, c.apexFadeInStart, c.apexFadeInEnd);
+      const apexFadeOut = verticalSpeed <= 0 && Number.isFinite(player.timeToLand)
+        ? THREE.MathUtils.smoothstep(timeToLand, c.apexFadeOutStart, c.apexFadeOutEnd) : 1;
+      const apex = airborne && ollieActive ? apexFadeIn * apexFadeOut : 0;
+      // Arms ease into the pose smoothly at the start of the jump.
+      armBlend += (apex - armBlend) * (1 - Math.exp(-c.apexArmResponse * dt));
+      const armPoseBlend = armBlend;
+
+      let targetCrouch;
+      if (takeoffTime > 0) {
+        targetCrouch = 0;
+      } else if (airborne) {
+        const rise = THREE.MathUtils.clamp(verticalSpeed / 3.5, 0, 1);
+        const fall = THREE.MathUtils.clamp(-verticalSpeed / 3.5, 0, 1);
+        targetCrouch = Math.max(c.airMinCrouch, c.airCrouch + ollieStrength * c.airStrengthCrouch
+          - rise * c.airRiseExtension + fall * c.airFallTuck + preLand * c.preLandCrouch + apex * c.apexTuck);
+      } else {
+        targetCrouch = c.baseCrouch + speed * c.speedCrouch + (input.brake ? c.brakeCrouch : 0) +
           Math.abs(player.turn) * speed * c.turnCrouch + charge * c.chargeCrouch +
           player.landing * c.landingCrouch + manual * c.manualCrouch + boostPose * c.boostCrouch +
-          push * (c.pushCrouch + speed * c.pushSpeedCrouch)
-        : c.airCrouch;
-      const response = takeoffTime > 0 ? c.takeoffResponse : c.poseResponse;
+          push * (c.pushCrouch + speed * c.pushSpeedCrouch) +
+          (landTime > 0 ? c.landingBounce * landTime / c.landingRecoverTime : 0);
+      }
+      const response = takeoffTime > 0 ? c.takeoffResponse : airborne ? c.airResponse : c.poseResponse;
       crouch += (targetCrouch - crouch) * (1 - Math.exp(-response * dt));
+
+      let targetBoardPitch = 0;
+      if (charging) targetBoardPitch = charge * c.chargeBoardPitch;
+      else if (takeoffTime > 0) targetBoardPitch = c.popBoardPitch * (0.6 + 0.5 * ollieStrength);
+      else if (airborne) targetBoardPitch = (THREE.MathUtils.clamp(verticalSpeed / 2.5, 0, 1) * c.airRiseBoardPitch +
+        apex * c.apexBoardPitch + THREE.MathUtils.clamp(-verticalSpeed / 3, 0, 1) * c.airFallBoardPitch -
+        preLand * c.preLandBoardPitch) * (0.6 + 0.4 * ollieStrength);
+      else if (landTime > 0) targetBoardPitch = -c.landingBoardPitch * landTime / c.landingRecoverTime;
+      boardPitch += (targetBoardPitch - boardPitch) * (1 - Math.exp(-c.boardPitchResponse * dt));
+      manualPivot.rotation.x = manualPitch + boardPitch;
+
       const targetLean = player.turn * c.turnLean * speed + balance;
       lean += (targetLean - lean) * (1 - Math.exp(-c.poseResponse * dt));
       body.rotation.z = lean - charge * c.chargeForwardLean;
-      body.rotation.x = c.torsoPitch - manual * c.manualPitch - push * c.pushForwardPitch - boostPose * c.boostForwardPitch;
+      body.rotation.x = c.torsoPitch - manual * c.manualPitch - push * c.pushForwardPitch -
+        boostPose * c.boostForwardPitch - apex * c.apexBodyPitch;
       body.position.y = config.physics.boardHeight - crouch;
       body.position.x = pushStance * c.pushWeightSide;
-      body.position.z = -0.3 - pushStance * c.pushWeightForward + boostPose * c.boostWeightRear;
-      joints.spine.rotateX(c.spinePitch - charge * c.spineCharge - manual * c.spineManual);
-      joints.leftArm.rotateZ(-c.armRest - speed * c.armSpeed - player.turn * c.armTurn + balance);
-      joints.rightArm.rotateZ(c.armRest + speed * c.armSpeed - player.turn * c.armTurn + balance);
-      joints.rightArm.rotateX(push * c.pushArm);
+      body.position.z = -0.3 - pushStance * c.pushWeightForward + boostPose * c.boostWeightRear +
+        charge * c.chargeWeightShift - apex * c.apexWeightForward;
+      joints.spine.rotateX(c.spinePitch - charge * c.spineCharge - manual * c.spineManual +
+        olliePose * c.ollieSpinePitch + apex * c.apexSpinePitch);
+      const ollieArm = olliePose * c.ollieArmSpread;
+      joints.leftArm.rotateZ(-c.armRest - speed * c.armSpeed - player.turn * c.armTurn + balance + ollieArm);
+      joints.rightArm.rotateZ(c.armRest + speed * c.armSpeed - player.turn * c.armTurn + balance - ollieArm);
+      joints.leftArm.rotateX(push * c.pushArm - (airborne || takeoffTime > 0 ? c.ollieArmSwing : 0));
+      joints.rightArm.rotateX(push * c.pushArm + (airborne || takeoffTime > 0 ? c.ollieArmSwing : 0));
+      joints.leftElbow.rotateZ(-armPoseBlend * c.apexElbowBend);
+      joints.rightElbow.rotateZ(armPoseBlend * c.apexElbowBend * 0.7);
+      if (armPoseBlend > 0) {
+        // The idle GLB clip rewrites the arms every frame, so blend to an absolute
+        // bind-pose rotation instead of stacking deltas on top of it.
+        for (const [joint, twistZ, twistX] of [
+          [joints.leftArm, c.apexArmZ, -c.apexArmX],
+          [joints.rightArm, c.apexArmZRight, c.apexArmX],
+        ]) {
+          armTarget.copy(armBind.get(joint))
+            .multiply(armTwistZ.setFromAxisAngle(axisZ, twistZ))
+            .multiply(armTwistX.setFromAxisAngle(axisX, twistX));
+          joint.quaternion.slerp(armTarget, armPoseBlend);
+        }
+      }
 
       model.updateWorldMatrix(true, true);
       const torsoYaw = THREE.MathUtils.lerp(c.rideTorsoYaw, c.pushTorsoYaw, pushStance);
       turnTorso(joints.lowerSpine, torsoYaw * 0.5);
+      if (apex > 0) joints.lowerSpine.rotateX(apex * c.apexHipFlex);
       turnTorso(joints.spine, torsoYaw * 0.5);
-      lookForward(Math.max(olliePose * c.ollieHeadDip, boostPose * c.boostHeadDip));
+      const headDip = Math.max(olliePose * c.ollieHeadDip - Math.min(airTime, 0.4) * c.airHeadLift,
+        boostPose * c.boostHeadDip);
+      lookForward(headDip);
       model.updateWorldMatrix(true, true);
       if (manual > 0) {
         balanceArm(joints.leftArm, joints.leftElbow, 1, manual * c.manualArmBalance);
         balanceArm(joints.rightArm, joints.rightElbow, -1, manual * c.manualArmBalance);
         model.updateWorldMatrix(true, true);
       }
-      placeFoot(joints.leftThigh, joints.leftCalf, joints.leftFoot, c.frontTruck);
-      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck, push > 0 ? pushFootOffset(pushPhase) : null);
+      placeFoot(joints.leftThigh, joints.leftCalf, joints.leftFoot, c.frontTruck, null, -apex * c.apexKneeBias);
+      placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck,
+        push > 0 ? pushFootOffset(pushPhase) : null, apex * c.apexKneeBias * 0.6);
     },
   };
 }

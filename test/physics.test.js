@@ -224,7 +224,7 @@ test('ollie charges, rises and lands; steering responds gradually', () => {
   assert.equal(player.y, config.physics.boardHeight);
 });
 
-test('ollie height remains modest while charging still produces a higher jump', () => {
+test('ollie reaches maximum height without needing to charge', () => {
   function jumpHeight(charge) {
     const player = new SkatePhysics(flat);
     player.startCharge();
@@ -239,8 +239,24 @@ test('ollie height remains modest while charging still produces a higher jump', 
   }
   const short = jumpHeight(0);
   const charged = jumpHeight(config.physics.maxChargeTime);
-  assert.ok(short > 0.15 && short < 0.3, `short jump reached ${short}m`);
-  assert.ok(charged > short && charged < 0.5, `charged jump reached ${charged}m`);
+  assert.ok(short > 0.45 && short < 0.5, `tap jump should reach full height: ${short}m`);
+  assert.ok(Math.abs(charged - short) < 1e-6, `charging should not change height: ${charged} vs ${short}`);
+});
+
+test('jumping keeps speed while airborne unless the rider brakes', () => {
+  const player = new SkatePhysics(flat);
+  player.speed = 10;
+  player.cruising = false;
+  player.startCharge();
+  player.releaseCharge();
+  const takeoffSpeed = player.speed;
+  let frames = 0;
+  while (!player.grounded && frames < 200) {
+    player.step(1 / 120, idle);
+    assert.equal(player.speed, takeoffSpeed, `speed dropped in mid-air at frame ${frames}`);
+    frames++;
+  }
+  assert.ok(frames > 0);
 });
 
 test('downhill accelerates while uphill loses speed', () => {
