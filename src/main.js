@@ -107,7 +107,18 @@ async function startGame() {
   const cameraFov = THREE.MathUtils.radToDeg(2 * Math.atan(
     Math.tan(THREE.MathUtils.degToRad(config.camera.fov) * 0.5) * (1 + config.camera.planetCurvature),
   ));
-  const camera = new THREE.PerspectiveCamera(cameraFov, window.innerWidth / window.innerHeight, 0.1, 1200);
+  // Al quitar el resize artificial hay que aplicar aquí la corrección de FOV
+  // según el aspecto (importante en móvil, donde la pantalla es vertical).
+  const fovForAspect = (aspect) => Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(
+    Math.tan(THREE.MathUtils.degToRad(cameraFov) * 0.5) * Math.max(1, 1.4 / aspect),
+  )));
+  const camera = new THREE.PerspectiveCamera(
+    fovForAspect(window.innerWidth / window.innerHeight), window.innerWidth / window.innerHeight, 0.1, 1200,
+  );
+  // En móvil la cámara se baja y se acerca: desde arriba el patinador se ve pequeño.
+  const cameraConfig = mobile
+    ? { ...config.camera, height: 1.8, distance: 3.6, lookAhead: 7.5, lookHeight: 0.12 }
+    : config.camera;
   const boostEffects = createBoostEffects(scene);
   const composer = new EffectComposer(renderer);
   composer.renderTarget1.samples = mobile ? 2 : 4;
@@ -305,10 +316,7 @@ async function startGame() {
     lastWidth = width;
     lastHeight = height;
     camera.aspect = width / height;
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(
-      Math.tan(THREE.MathUtils.degToRad(cameraFov) * 0.5) * Math.max(1, 1.4 / camera.aspect),
-    ));
-    camera.fov = Math.min(camera.fov, 100);
+    camera.fov = fovForAspect(camera.aspect);
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);
     composer.setSize(width, height);
@@ -324,7 +332,7 @@ async function startGame() {
   });
 
   function updateCamera(dt, instant = false) {
-    const c = config.camera;
+    const c = cameraConfig;
     const angleDelta = Math.atan2(Math.sin(player.heading - cameraHeading.value), Math.cos(player.heading - cameraHeading.value));
     cameraHeading.value += angleDelta * (instant ? 1 : 1 - Math.exp(-c.directionResponse * dt));
     const groundHeight = sampleGround(player.x, player.z).height;
