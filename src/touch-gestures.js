@@ -51,9 +51,8 @@ export function createTouchGestures(controls, width) {
     } else if (Math.hypot(dx, dy) < 25 && duration < 450) {
       if (pendingTap && event.timeStamp - pendingTap.time <= 300 &&
           Math.hypot(event.clientX - pendingTap.x, event.clientY - pendingTap.y) < 80) {
+        // El doble tap ya no salta: solo cancela el giro pendiente.
         clearPendingTap();
-        controls.press('ollie', source);
-        controls.release('ollie', source);
       } else {
         if (pendingTap) steer(pendingTap.side);
         clearPendingTap();

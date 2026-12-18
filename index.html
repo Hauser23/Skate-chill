@@ -65,24 +65,26 @@
         <div class="touch-joystick" aria-label="Control de dirección" role="application">
           <div class="touch-joystick-knob"></div>
         </div>
-        <div class="touch-actions">
-          <button type="button" data-action="reset" aria-label="Reiniciar">↺</button>
-          <button type="button" data-action="manual">MANUAL</button>
-          <button type="button" data-action="brake" aria-label="Frenar">
-            <svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2" />
-              <circle cx="12" cy="12" r="1.8" fill="currentColor" />
-              <path d="M12 3a9 9 0 0 1 8.5 6M20.5 15A9 9 0 0 1 12 21M3.5 15A9 9 0 0 1 12 3" fill="none"
-                stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <div class="touch-actions" aria-label="Botones de acción">
+          <button type="button" data-action="boost" class="face-button" aria-label="Acelerar (Triángulo)">
+            <svg class="face-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3.5 21 19.5H3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
             </svg>
-            <span>Frenar</span>
           </button>
-          <button type="button" data-action="boost" aria-label="Acelerar">
-            <svg class="touch-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.5 6.5L12 12l-5.5 5.5M12.5 6.5L18 12l-5.5 5.5" fill="none" stroke="currentColor"
-                stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <button type="button" data-action="ollie" class="face-button" aria-label="Saltar (Círculo)">
+            <svg class="face-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4" />
             </svg>
-            <span>Acelerar</span>
+          </button>
+          <button type="button" data-action="brake" class="face-button" aria-label="Frenar (Equis)">
+            <svg class="face-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5 19 19M19 5 5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button type="button" data-action="reset" class="face-button" aria-label="Reiniciar (Cuadrado)">
+            <svg class="face-symbol" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4.5" y="4.5" width="15" height="15" rx="1" fill="none" stroke="currentColor" stroke-width="2.4" />
+            </svg>
           </button>
         </div>
       </div>

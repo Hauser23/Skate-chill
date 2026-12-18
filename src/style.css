@@ -931,21 +931,20 @@ h1 em {
     align-items: flex-end;
     gap: 12px;
     pointer-events: none;
-    opacity: 60%;
   }
 
   .touch-joystick {
     position: relative;
-    width: 128px;
-    height: 128px;
+    width: 112px;
+    height: 112px;
     display: grid;
     place-items: center;
     border-radius: 50%;
-    border: 1.5px solid rgba(255, 255, 255, .36);
-    background: radial-gradient(circle, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, .18) 100%);
-    box-shadow: 0 10px 28px rgba(24, 12, 14, .18), inset 0 1px rgba(255, 255, 255, .24);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(255, 255, 255, .22);
+    background: radial-gradient(circle, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .11) 100%);
+    box-shadow: 0 10px 28px rgba(24, 12, 14, .12), inset 0 1px rgba(255, 255, 255, .15);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     pointer-events: auto;
     touch-action: none;
     user-select: none;
@@ -953,8 +952,8 @@ h1 em {
   }
 
   .touch-joystick-knob {
-    width: 58px;
-    height: 58px;
+    width: 50px;
+    height: 50px;
     border-radius: 50%;
     pointer-events: none;
     background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .94), rgba(236, 232, 230, .74));
@@ -968,71 +967,64 @@ h1 em {
 
   .touch-actions {
     position: relative;
-    width: 156px;
-    height: 156px;
+    width: 148px;
+    height: 148px;
     pointer-events: none;
   }
 
-  .touch-controls button {
-    min-width: 0;
+  /* Botones tipo mando: mismo tamaño y forma de rombo (△ arriba, ○ derecha, × abajo, □ izquierda) */
+  .touch-controls .face-button {
+    position: absolute;
+    width: 56px;
+    height: 56px;
     padding: 0;
-    border: 1.5px solid rgba(255, 255, 255, .36);
+    border: 1.5px solid rgba(255, 255, 255, .22);
     border-radius: 50%;
-    color: #fff;
-    background: radial-gradient(circle, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, .2) 100%);
-    box-shadow: 0 8px 24px rgba(24, 12, 14, .18), inset 0 1px rgba(255, 255, 255, .25);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    color: rgba(255, 255, 255, .88);
+    background: radial-gradient(circle, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .11) 100%);
+    box-shadow: 0 10px 28px rgba(24, 12, 14, .12), inset 0 1px rgba(255, 255, 255, .15);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    font: 500 12px/1 Arial, sans-serif;
-    letter-spacing: .01em;
     pointer-events: auto;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
-    transition: transform 80ms ease, background 80ms ease;
+    transition: transform 80ms ease, background 80ms ease, border-color 80ms ease;
   }
 
-  .touch-controls button[data-pressed="true"] {
-    background: rgba(255, 255, 255, .36);
-    border-color: rgba(255, 255, 255, .7);
-    transform: scale(.96);
+  .face-symbol {
+    display: block;
+    width: 24px;
+    height: 24px;
+  }
+
+  .touch-controls .face-button[data-pressed="true"] {
+    background: rgba(255, 255, 255, .24);
+    border-color: rgba(255, 255, 255, .5);
+    transform: scale(.93);
   }
 
   .touch-controls [data-action="boost"] {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 92px;
-    height: 92px;
+    left: 46px;
+    top: 0;
   }
 
-  .touch-controls [data-action="boost"] .touch-icon {
-    width: 28px;
-    height: 28px;
+  .touch-controls [data-action="ollie"] {
+    left: 92px;
+    top: 46px;
   }
 
   .touch-controls [data-action="brake"] {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 68px;
-    height: 68px;
-    font-size: 11px;
+    left: 46px;
+    top: 92px;
   }
 
-  .touch-controls [data-action="brake"] .touch-icon {
-    width: 22px;
-    height: 22px;
-  }
-
-  .touch-controls [data-action="manual"],
   .touch-controls [data-action="reset"] {
-    display: none;
+    left: 0;
+    top: 46px;
   }
 
   .speed-number {
@@ -1067,5 +1059,48 @@ h1 em {
     height: 2px;
     border-radius: 50%;
     background: radial-gradient(ellipse at center, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 75%);
+  }
+}
+
+@media (max-width: 360px) and (pointer: coarse) {
+
+  .touch-joystick {
+    width: 100px;
+    height: 100px;
+  }
+
+  .touch-actions {
+    width: 132px;
+    height: 132px;
+  }
+
+  .touch-controls .face-button {
+    width: 50px;
+    height: 50px;
+  }
+
+  .face-symbol {
+    width: 22px;
+    height: 22px;
+  }
+
+  .touch-controls [data-action="boost"] {
+    left: 41px;
+    top: 0;
+  }
+
+  .touch-controls [data-action="ollie"] {
+    left: 82px;
+    top: 41px;
+  }
+
+  .touch-controls [data-action="brake"] {
+    left: 41px;
+    top: 82px;
+  }
+
+  .touch-controls [data-action="reset"] {
+    left: 0;
+    top: 41px;
   }
 }

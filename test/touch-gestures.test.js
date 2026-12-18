@@ -63,7 +63,7 @@ test('brake button cancels swipe acceleration and stops the rider', () => {
   gestures.clear();
 });
 
-test('single taps steer briefly in the requested screen direction and double taps jump', async () => {
+test('single taps steer briefly in the requested screen direction and double taps do not jump', async () => {
   const { player, controls, gestures, event, gesture } = setup();
   gesture(event(50, 100, 0), event(50, 100, 20));
   gestures.cancel(event(50, 100, 21));
@@ -77,7 +77,7 @@ test('single taps steer briefly in the requested screen direction and double tap
   assert.equal(controls.input.left, false);
   gesture(event(300, 100, 800), event(300, 100, 820));
   gesture(event(302, 100, 920), event(302, 100, 940));
-  assert.equal(player.jumps, 1);
+  assert.equal(player.jumps, 0);
   await new Promise((resolve) => setTimeout(resolve, 220));
   assert.equal(controls.input.right, false);
   gestures.clear();
