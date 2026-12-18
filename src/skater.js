@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { addCharacterWind, addHairWind, updateShirtWind } from './wind.js';
 import { config } from './config.js';
 
-export function pushFootOffset(phase) {
+export function pushFootOffset(phase, target = new THREE.Vector3()) {
   const poses = config.character.pushFootPoses;
   const t = THREE.MathUtils.clamp(phase, 0, 1);
   for (let i = 1; i < poses.length; i++) {
@@ -10,7 +10,7 @@ export function pushFootOffset(phase) {
     if (t <= b[0]) {
       const step = (t - a[0]) / (b[0] - a[0]);
       const blend = step * step * (3 - 2 * step);
-      return new THREE.Vector3(
+      return target.set(
         THREE.MathUtils.lerp(a[1], b[1], blend),
         THREE.MathUtils.lerp(a[2], b[2], blend),
         THREE.MathUtils.lerp(a[3], b[3], blend),
@@ -236,7 +236,9 @@ export function createSkater(person, board, wind) {
   const pole = new THREE.Vector3(), poleBias = new THREE.Vector3();
   const kneeTarget = new THREE.Vector3(), ankleTarget = new THREE.Vector3();
   const pushOffset = new THREE.Vector3();
+  const pushOffsetSample = new THREE.Vector3();
   const parentRotation = new THREE.Quaternion(), rotation = new THREE.Quaternion();
+  const parentInverse = new THREE.Quaternion();
   const modelRotation = new THREE.Quaternion(), partialRotation = new THREE.Quaternion();
   const armBind = new Map([[joints.leftArm, joints.leftArm.quaternion.clone()],
     [joints.rightArm, joints.rightArm.quaternion.clone()]]);
@@ -261,7 +263,7 @@ export function createSkater(person, board, wind) {
     to.subVectors(desired, origin).normalize();
     rotation.setFromUnitVectors(from, to);
     joint.parent.getWorldQuaternion(parentRotation);
-    rotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+    rotation.premultiply(parentInverse.copy(parentRotation).invert()).multiply(parentRotation);
     joint.quaternion.premultiply(rotation);
     model.updateWorldMatrix(true, true);
   };
@@ -320,7 +322,7 @@ export function createSkater(person, board, wind) {
     rotation.setFromUnitVectors(from, to);
     partialRotation.identity().slerp(rotation, amount);
     joint.parent.getWorldQuaternion(parentRotation);
-    partialRotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+    partialRotation.premultiply(parentInverse.copy(parentRotation).invert()).multiply(parentRotation);
     joint.quaternion.premultiply(partialRotation);
   };
   const lookForward = (headDip) => {
@@ -331,7 +333,7 @@ export function createSkater(person, board, wind) {
     rotation.setFromUnitVectors(from, to);
     partialRotation.identity().slerp(rotation, c.headLookForward);
     joints.head.parent.getWorldQuaternion(parentRotation);
-    partialRotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+    partialRotation.premultiply(parentInverse.copy(parentRotation).invert()).multiply(parentRotation);
     joints.head.quaternion.premultiply(partialRotation);
   };
   const turnTorso = (joint, amount) => {
@@ -339,7 +341,7 @@ export function createSkater(person, board, wind) {
     to.copy(boardUp).applyQuaternion(modelRotation);
     rotation.setFromAxisAngle(to, amount);
     joint.parent.getWorldQuaternion(parentRotation);
-    rotation.premultiply(parentRotation.clone().invert()).multiply(parentRotation);
+    rotation.premultiply(parentInverse.copy(parentRotation).invert()).multiply(parentRotation);
     joint.quaternion.premultiply(rotation);
     model.updateWorldMatrix(true, true);
   };
@@ -497,7 +499,7 @@ export function createSkater(person, board, wind) {
       }
       placeFoot(joints.leftThigh, joints.leftCalf, joints.leftFoot, c.frontTruck, null, -apex * c.apexKneeBias);
       placeFoot(joints.rightThigh, joints.rightCalf, joints.rightFoot, c.rearTruck,
-        push > 0 ? pushFootOffset(pushPhase) : null, apex * c.apexKneeBias * 0.6);
+        push > 0 ? pushFootOffset(pushPhase, pushOffsetSample) : null, apex * c.apexKneeBias * 0.6);
     },
   };
 }

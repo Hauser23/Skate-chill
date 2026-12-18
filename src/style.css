@@ -854,6 +854,18 @@ h1 em {
 
 @media (pointer: coarse) {
 
+  /* Blur a pantalla completa sobre el canvas animado: muy caro en móvil.
+     Se reduce durante la carga y la bienvenida; el de los controles se mantiene. */
+  .welcome {
+    backdrop-filter: blur(3px) saturate(.9);
+    -webkit-backdrop-filter: blur(3px) saturate(.9);
+  }
+
+  .preloader {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
   .music-panel,
   body:not(.playing) .music-panel {
     left: max(14px, env(safe-area-inset-left));

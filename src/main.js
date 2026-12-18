@@ -22,14 +22,16 @@ const container = document.querySelector('#game');
 const speedLabel = document.querySelector('#speed');
 const error = document.querySelector('#error');
 const preloader = document.querySelector('#preloader');
-const minPreloaderDelay = new Promise((resolve) => setTimeout(resolve, 2000));
+const minPreloaderDelay = new Promise((resolve) => setTimeout(resolve, 700));
 let preloaderDismissed = false;
+let preloaderVisible = true;
 
 function hidePreloader() {
   if (!preloader || preloaderDismissed) return;
   preloaderDismissed = true;
   minPreloaderDelay.then(() => {
     preloader.classList.add('is-hidden');
+    preloaderVisible = false;
     setTimeout(() => { preloader.hidden = true; }, 400);
   });
 }
@@ -46,8 +48,14 @@ async function startGame() {
   const scene = new THREE.Scene();
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const quality = createRenderQuality(mobile, window.devicePixelRatio);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(quality.pixelRatio);
+  // En móvil DPR suele ser 3 y el adaptativo tarda un par de segundos en bajar a 2.
+  // Arrancamos directamente en 1.5: ~44% menos píxeles desde el primer frame.
+  const maxMobileRatio = 1.5;
+  const effectiveRatio = (ratio) => (mobile ? Math.min(ratio, maxMobileRatio) : ratio);
+  // El composer ya renderiza a sus propios targets: el MSAA del framebuffer por defecto
+  // es coste desperdiciado, especialmente en móvil.
+  const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(effectiveRatio(quality.pixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -63,20 +71,20 @@ async function startGame() {
   oceanVideo.playsInline = true;
   oceanVideo.preload = 'auto';
   oceanVideo.src = assetUrl('ocean-sunset.mp4');
-  const oceanReady = new Promise((resolve, reject) => {
-    oceanVideo.addEventListener('loadeddata', resolve, { once: true });
-    oceanVideo.addEventListener('error', () => reject(new Error('No se pudo cargar el video local del océano.')), { once: true });
-  });
+  oceanVideo.addEventListener('error', () => {
+    console.warn('El fondo animado no está disponible; se mantiene la escena estática.');
+  }, { once: true });
   oceanVideo.load();
   const gltfLoader = new GLTFLoader();
   const textureLoader = new THREE.TextureLoader();
+  // El vídeo se descarga en paralelo pero NO bloquea el arranque: la VideoTexture
+  // se actualiza sola cuando llega el primer frame.
   const [sky, asphalt, ground, person, board] = await Promise.all([
     new HDRLoader().loadAsync(assetUrl('coastal-sunset.hdr')),
     textureLoader.loadAsync(assetUrl('street-asphalt-dark.jpg?v=4')),
     textureLoader.loadAsync(assetUrl('dry-ground.jpg')),
     gltfLoader.loadAsync(assetUrl('person.glb')),
     gltfLoader.loadAsync(assetUrl('skateboard.glb')),
-    oceanReady,
   ]);
   const ocean = new THREE.VideoTexture(oceanVideo);
   oceanVideo.play().catch((cause) => {
@@ -88,7 +96,7 @@ async function startGame() {
   for (const map of [asphalt, ground]) {
     map.colorSpace = THREE.SRGBColorSpace;
     map.wrapS = map.wrapT = map === asphalt ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
-    map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    map.anisotropy = Math.min(mobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   }
   const wind = createWind();
   const world = createWorld(scene, { sky, asphalt, ground, ocean, mobile });
@@ -281,24 +289,38 @@ async function startGame() {
       error.hidden = false;
     });
     playing = true;
-    quality.reset();
     clearControls();
     player.setStartSpeed();
     document.body.classList.add('playing');
     document.querySelector('#welcome').hidden = true;
     startButton.blur();
   }, { once: true });
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+  let lastWidth = window.innerWidth;
+  let lastHeight = window.innerHeight;
+  let resizeTimer = null;
+  function applyViewportSize() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    if (width === lastWidth && height === lastHeight) return;
+    lastWidth = width;
+    lastHeight = height;
+    camera.aspect = width / height;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(
       Math.tan(THREE.MathUtils.degToRad(cameraFov) * 0.5) * Math.max(1, 1.4 / camera.aspect),
     ));
     camera.fov = Math.min(camera.fov, 100);
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(width, height);
+    composer.setSize(width, height);
     planet.uniforms.aspect.value = camera.aspect;
-    crt.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
+    crt.uniforms.resolution.value.set(width, height);
+  }
+  window.addEventListener('resize', () => {
+    // La barra de URL móvil dispara resize constantemente: se ignora si el tamaño
+    // no cambió y se agrupan los cambios para no realojar render targets a cada evento.
+    if (window.innerWidth === lastWidth && window.innerHeight === lastHeight) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(applyViewportSize, 120);
   });
 
   function updateCamera(dt, instant = false) {
@@ -327,12 +349,14 @@ async function startGame() {
   }
 
   reset();
-  window.dispatchEvent(new Event('resize'));
-  renderer.compile(scene, camera);
   startButton.disabled = false;
+  // compile() bloquea el hilo principal compilando todas las variantes de shader
+  // (ropa, viento, sombras...). compileAsync reparte ese trabajo sin congelar el inicio.
+  await renderer.compileAsync(scene, camera);
   startButton.textContent = 'Empezar el paseo';
   let lastTime = performance.now();
   let firstFrame = true;
+  let lastSpeed = -1;
   function frame(now) {
     const elapsed = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
@@ -355,12 +379,19 @@ async function startGame() {
     boostEffects.update(elapsed, time, player, input, camera, renderer.getPixelRatio());
     world.update(player.x, player.y, player.z, time, camera);
     world.updateLensFlare(camera);
-    speedLabel.textContent = String(Math.round(player.speed * 3.6));
-    composer.render();
+    const kmh = String(Math.round(player.speed * 3.6));
+    if (kmh !== lastSpeed) {
+      speedLabel.textContent = kmh;
+      lastSpeed = kmh;
+    }
+    // Mientras el preloader tapa la pantalla no tiene sentido pagar un frame
+    // completo con desenfoque a pantalla completa por detrás.
+    if (firstFrame || !preloaderVisible) composer.render();
     const pixelRatio = quality.sample(now);
     if (pixelRatio !== null) {
-      renderer.setPixelRatio(pixelRatio);
-      composer.setPixelRatio(pixelRatio);
+      const ratio = effectiveRatio(pixelRatio);
+      renderer.setPixelRatio(ratio);
+      composer.setPixelRatio(ratio);
     }
     if (firstFrame) {
       container.classList.add('ready');
