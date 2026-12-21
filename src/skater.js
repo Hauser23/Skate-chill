@@ -461,14 +461,15 @@ export function createSkater(person, board, wind) {
       body.position.z = -0.3 - pushStance * c.pushWeightForward + boostPose * c.boostWeightRear +
         charge * c.chargeWeightShift - apex * c.apexWeightForward;
       joints.spine.rotateX(c.spinePitch - charge * c.spineCharge - manual * c.spineManual +
-        olliePose * c.ollieSpinePitch + apex * c.apexSpinePitch);
+        (airborne ? c.ollieSpinePitch : 0) + apex * c.apexSpinePitch);
       const ollieArm = olliePose * c.ollieArmSpread;
       joints.leftArm.rotateZ(-c.armRest - speed * c.armSpeed - player.turn * c.armTurn + balance + ollieArm);
       joints.rightArm.rotateZ(c.armRest + speed * c.armSpeed - player.turn * c.armTurn + balance - ollieArm);
-      joints.leftArm.rotateX(push * c.pushArm - (airborne || takeoffTime > 0 ? c.ollieArmSwing : 0));
-      joints.rightArm.rotateX(push * c.pushArm + (airborne || takeoffTime > 0 ? c.ollieArmSwing : 0));
-      joints.leftElbow.rotateZ(-armPoseBlend * c.apexElbowBend);
-      joints.rightElbow.rotateZ(armPoseBlend * c.apexElbowBend * 0.7);
+      const armSwing = (airborne || takeoffTime > 0 ? c.ollieArmSwing : 0) + charge * c.chargeArmSwing;
+      joints.leftArm.rotateX(push * c.pushArm - armSwing);
+      joints.rightArm.rotateX(push * c.pushArm + armSwing);
+      joints.leftElbow.rotateZ(-armPoseBlend * c.apexElbowBend - charge * c.chargeElbowBend);
+      joints.rightElbow.rotateZ(armPoseBlend * c.apexElbowBend * 0.7 + charge * c.chargeElbowBend);
       if (armPoseBlend > 0) {
         // The idle GLB clip rewrites the arms every frame, so blend to an absolute
         // bind-pose rotation instead of stacking deltas on top of it.

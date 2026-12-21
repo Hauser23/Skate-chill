@@ -6,6 +6,8 @@ import { CHUNK_LENGTH, chunkIndex, roadCenter, roadHeight } from './road.js';
 const roadWidth = 12;
 const segments = CHUNK_LENGTH * 2;
 const sunOffset = new THREE.Vector3(21, 32, -298);
+// El sol baja hasta este punto y la luna sube desde ahí hasta la posición original del sol.
+const sunSetOffset = new THREE.Vector3(21, -22, -298);
 
 function updateGeometry(geometry, vertices, uvs, indices, colors, computeNormals = true) {
   const attributes = { position: vertices, uv: uvs };
@@ -49,8 +51,9 @@ function addStrip(scene, left, right, zStart, zEnd, material, offset) {
   return mesh;
 }
 
-function makeSunGlow() {
+function makeSunGlow(color = new THREE.Vector3(1.0, 0.35, 0.08), ring = 0) {
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { fade: { value: 1 }, glowColor: { value: color }, ring: { value: ring } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -61,10 +64,16 @@ function makeSunGlow() {
         center.xy += position.xy * 60.0;
         gl_Position = projectionMatrix * center;
       }`,
-    fragmentShader: `varying vec2 vUv;
+    fragmentShader: `uniform float fade;
+      uniform vec3 glowColor;
+      uniform float ring;
+      varying vec2 vUv;
       void main() {
-        float halo = exp(-length(vUv) * 5.0) * 0.65;
-        gl_FragColor = vec4(1.0, 0.35, 0.08, halo);
+        float dist = length(vUv);
+        float circle = smoothstep(0.5, 0.14, dist);
+        float centerMask = mix(1.0, smoothstep(0.06, 0.20, dist), ring);
+        float halo = exp(-dist * 5.0) * 0.65 * circle * centerMask;
+        gl_FragColor = vec4(glowColor, halo * fade);
       }`,
   }));
   glow.frustumCulled = false;
@@ -118,10 +127,12 @@ function makeLensFlare() {
   return flare;
 }
 
-function makeHorizon(ocean, mobile) {
+function makeHorizon(ocean, mobile, nightUniform, sunDirUniform, moonDirUniform, nightSky, moonTex) {
   const material = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, drift: { value: config.background.cloudDrift },
-      footage: { value: ocean }, sunOffset: { value: sunOffset } },
+      footage: { value: ocean }, sunOffset: { value: sunOffset },
+      nightSkyMap: { value: nightSky }, moonMap: { value: moonTex },
+      night: nightUniform, sunDir: sunDirUniform, moonDir: moonDirUniform },
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: `varying vec3 vDirection;
@@ -132,7 +143,12 @@ function makeHorizon(ocean, mobile) {
     fragmentShader: `uniform float time;
       uniform float drift;
       uniform sampler2D footage;
+      uniform sampler2D nightSkyMap;
+      uniform sampler2D moonMap;
       uniform vec3 sunOffset;
+      uniform float night;
+      uniform vec3 sunDir;
+      uniform vec3 moonDir;
       varying vec3 vDirection;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -155,7 +171,7 @@ function makeHorizon(ocean, mobile) {
       void main() {
         vec3 d = normalize(vDirection);
         float elevation = d.y - 0.015;
-        float sunAngle = length(d - normalize(sunOffset));
+        float sunAngle = length(d - normalize(sunDir));
         float sunGlow = exp(-sunAngle * 7.5);
         float angle = atan(d.z, d.x);
         vec2 videoUv = vec2(0.5 + (angle + 1.50) * 0.55,
@@ -183,6 +199,28 @@ function makeHorizon(ocean, mobile) {
         layerColor += vec3(0.42, 0.11, 0.018) * layerRim * (0.35 + 0.65 * sunGlow);
         sky = mix(sky, layerColor, layerMask * 0.82);
         sky = mix(sky, vec3(3.0, 1.3, 0.3), 1.0 - smoothstep(0.028, 0.034, sunAngle));
+        if (night > 0.001) {
+          float elev = atan(d.y, length(d.xz));
+          vec2 skyUv = vec2(0.5 + (angle + 1.5708) * 0.58, clamp((elev + 0.02) / 0.52, 0.0, 1.0));
+          vec3 skyTex = texture2D(nightSkyMap, skyUv).rgb;
+          float lum = dot(skyTex, vec3(0.299, 0.587, 0.114));
+          vec3 nightSky = pow(max(skyTex, 0.0), vec3(1.55)) * (1.25 + 1.35 * smoothstep(0.18, 0.65, lum));
+          nightSky = mix(vec3(0.012, 0.022, 0.055), nightSky, smoothstep(0.0, 0.06, d.y));
+          vec3 mDir = normalize(moonDir);
+          vec3 mRight = normalize(cross(vec3(0.0, 1.0, 0.0), mDir));
+          vec3 mUp = cross(mDir, mRight);
+          vec2 moonUv = vec2(dot(d, mRight), dot(d, mUp)) / 0.068 + 0.5;
+          float moonBounds = step(0.0, moonUv.x) * step(moonUv.x, 1.0) * step(0.0, moonUv.y) * step(moonUv.y, 1.0);
+          vec4 moonSample = texture2D(moonMap, clamp(moonUv, 0.0, 1.0));
+          float moonVisible = smoothstep(-0.01, 0.05, d.y);
+          float moonAngle = length(d - mDir);
+          float moonHalo = (exp(-moonAngle * 7.5) * 0.22 + exp(-moonAngle * 2.6) * 0.06) * smoothstep(0.022, 0.048, moonAngle);
+          nightSky += vec3(0.92, 0.96, 1.0) * moonHalo * moonVisible;
+          vec3 moonColor = moonSample.rgb / max(moonSample.a, 0.001);
+          float moonAlpha = smoothstep(0.25, 0.75, moonSample.a) * moonBounds * moonVisible;
+          nightSky = mix(nightSky, moonColor * 0.78, moonAlpha);
+          sky = mix(sky, nightSky, night);
+        }
         gl_FragColor = vec4(sky, 1.0);
       }`,
   });
@@ -192,13 +230,14 @@ function makeHorizon(ocean, mobile) {
   return horizon;
 }
 
-function makeOcean(mobile) {
+function makeOcean(mobile, nightUniform, sunDirUniform, moonDirUniform) {
   const detail = mobile ? 80 : 160;
   const geometry = new THREE.PlaneGeometry(2000, 2000, detail, detail);
   geometry.rotateX(-Math.PI / 2);
   const ocean = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, sunDirection: { value: new THREE.Vector2(sunOffset.x, sunOffset.z).normalize() },
-      sunOffset: { value: sunOffset } },
+      sunOffset: { value: sunOffset }, night: nightUniform,
+      sunDir: sunDirUniform, moonDir: moonDirUniform },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -218,6 +257,9 @@ function makeOcean(mobile) {
     fragmentShader: `uniform float time;
       uniform vec2 sunDirection;
       uniform vec3 sunOffset;
+      uniform float night;
+      uniform vec3 sunDir;
+      uniform vec3 moonDir;
       varying vec3 vWorld;
       varying vec2 vOcean;
       float hash(vec2 p) {
@@ -244,8 +286,8 @@ function makeOcean(mobile) {
           + vec2(0.04, 0.065) * (noise(p * vec2(0.19, 0.32) + warp * 2.0 + time * 0.1) - 0.5);
         vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
         vec3 viewDir = normalize(cameraPosition - vWorld);
-        vec3 sunDir = normalize(sunOffset);
-        float specular = pow(max(dot(reflect(-sunDir, normal), viewDir), 0.0), 64.0);
+        vec3 sunLightDir = normalize(sunDir);
+        float specular = pow(max(dot(reflect(-sunLightDir, normal), viewDir), 0.0), 64.0);
         float waves = clamp(0.38 + 0.20 * sin(c) + 0.12 * sin(d) + 0.18 * swell
           + 0.12 * noise(p * vec2(0.12, 0.28) + warp * 1.5 + time * 0.08), 0.0, 1.0);
         vec3 color = mix(vec3(0.045, 0.06, 0.07), vec3(0.19, 0.16, 0.13), waves);
@@ -259,8 +301,20 @@ function makeOcean(mobile) {
         float breaks = noise(p * vec2(0.30, 0.18) + warp * 2.0 + vec2(time * 0.12, -time * 0.08));
         float glints = smoothstep(0.65, 0.94, ripples) * smoothstep(0.36, 0.66, breaks);
         color += vec3(2.5, 1.25, 0.42) * glints * reflectionPath;
+        if (night > 0.001) {
+          vec3 moonLightDir = normalize(moonDir);
+          float moonSpecular = pow(max(dot(reflect(-moonLightDir, normal), viewDir), 0.0), 48.0);
+          vec2 moonLineDir = normalize(moonLightDir.xz);
+          float moonLine = abs(cameraDelta.x * moonLineDir.y - cameraDelta.y * moonLineDir.x);
+          float moonPath = (1.0 - smoothstep(11.0, 22.0, moonLine)) * step(0.0, dot(cameraDelta, moonLineDir));
+          vec3 nightColor = mix(vec3(0.03, 0.055, 0.115), vec3(0.09, 0.135, 0.22), waves);
+          nightColor += vec3(0.95, 0.98, 1.0) * moonPath * (moonSpecular * 2.6 + shimmer * 1.15 + 0.14);
+          nightColor += vec3(1.1, 1.15, 1.25) * glints * moonPath * 0.6;
+          color = mix(color, nightColor, night);
+        }
         float distanceFade = smoothstep(150.0, 1000.0, length(cameraDelta));
-        color = mix(color, vec3(0.27, 0.17, 0.12), distanceFade * 0.4);
+        vec3 farColor = mix(vec3(0.27, 0.17, 0.12), vec3(0.014, 0.026, 0.06), night);
+        color = mix(color, farColor, distanceFade * mix(0.4, 0.68, night));
         float horizonFade = 1.0 - smoothstep(220.0, 780.0, length(cameraDelta));
         gl_FragColor = vec4(color, horizonFade);
       }`,
@@ -440,7 +494,7 @@ function makePalm(x, z, height, index) {
   return palm;
 }
 
-function makeStreetlight(z) {
+function makeStreetlight(z, bulbMaterial) {
   const pole = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({ color: '#454342', roughness: 0.8 });
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.09, 6, 8), metal);
@@ -452,7 +506,7 @@ function makeStreetlight(z) {
     new THREE.Vector3(-0.9, 6.4, 0), new THREE.Vector3(-1.6, 6.4, 0),
   ]);
   pole.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.045, 6), metal));
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe2a0' }));
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), bulbMaterial);
   lamp.scale.set(1.6, 0.4, 1);
   lamp.position.set(-1.6, 6.35, 0);
   pole.add(lamp);
@@ -460,28 +514,53 @@ function makeStreetlight(z) {
   return pole;
 }
 
-export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false }) {
-  scene.fog = new THREE.FogExp2('#bd805d', 0.0042);
+export function createWorld(scene, {
+  sky, asphalt, ground, ocean, nightSky = new THREE.Texture(), moonTex = new THREE.Texture(), mobile = false,
+}) {
+  const nightUniform = { value: 0 };
+  const sunDirAnimated = sunOffset.clone();
+  const moonDirAnimated = sunSetOffset.clone();
+  const sunDirUniform = { value: sunDirAnimated };
+  const moonDirUniform = { value: moonDirAnimated };
+  let nightMix = 0, sunSetMix = 0, moonRiseMix = 0;
+  const dayFog = new THREE.Color('#bd805d'), nightFog = new THREE.Color('#080e1d');
+  scene.fog = new THREE.FogExp2(dayFog.clone(), 0.0042);
   sky.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = sky;
   scene.backgroundRotation.y = 2.13;
   scene.backgroundIntensity = 0.04;
   scene.environment = sky;
   scene.environmentIntensity = 0.08;
-  const horizon = makeHorizon(ocean, mobile);
-  const oceanSurface = makeOcean(mobile);
+  const horizon = makeHorizon(ocean, mobile, nightUniform, sunDirUniform, moonDirUniform, nightSky, moonTex);
+  const oceanSurface = makeOcean(mobile, nightUniform, sunDirUniform, moonDirUniform);
   scene.add(horizon, oceanSurface);
   const sunGlow = makeSunGlow();
+  const moonGlow = makeSunGlow(new THREE.Vector3(0.92, 0.96, 1.0), 1);
+  moonGlow.material.uniforms.fade.value = 0;
   const lensFlare = makeLensFlare();
-  scene.add(sunGlow, lensFlare);
-  scene.add(new THREE.HemisphereLight('#dfae9c', '#525064', 0.7));
-  const sunlight = new THREE.DirectionalLight('#ffad63', 3.2);
+  scene.add(sunGlow, moonGlow, lensFlare);
+  const hemiSkyDay = new THREE.Color('#dfae9c'), hemiSkyNight = new THREE.Color('#1b2b4d');
+  const hemiGroundDay = new THREE.Color('#525064'), hemiGroundNight = new THREE.Color('#080c16');
+  const hemisphere = new THREE.HemisphereLight(hemiSkyDay.clone(), hemiGroundDay.clone(), 0.7);
+  scene.add(hemisphere);
+  const sunColorDay = new THREE.Color('#ffad63'), sunColorNight = new THREE.Color('#8aa8dc');
+  const sunlight = new THREE.DirectionalLight(sunColorDay.clone(), 3.2);
+  // Las 3 farolas más cercanas iluminan la calzada solo de noche, con haz acotado y fundido suave por distancia.
+  const bulbDay = new THREE.Color('#5a5650'), bulbNight = new THREE.Color('#ffe2a0');
+  const bulbMaterial = new THREE.MeshBasicMaterial({ color: bulbDay.clone() });
+  const lampLights = Array.from({ length: 3 }, () => {
+    const light = new THREE.SpotLight('#ff9e42', 0, 30, Math.PI / 2.5, 0.38, 1.6);
+    scene.add(light, light.target);
+    return light;
+  });
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
-  sunlight.shadow.camera.left = sunlight.shadow.camera.bottom = -50;
-  sunlight.shadow.camera.right = sunlight.shadow.camera.top = 50;
+  sunlight.shadow.camera.left = -90;
+  sunlight.shadow.camera.right = 90;
+  sunlight.shadow.camera.bottom = -60;
+  sunlight.shadow.camera.top = 120;
   sunlight.shadow.camera.near = 1;
-  sunlight.shadow.camera.far = 280;
+  sunlight.shadow.camera.far = 320;
   sunlight.shadow.camera.updateProjectionMatrix();
   sunlight.shadow.bias = -0.00015;
   sunlight.shadow.normalBias = 0.03;
@@ -547,7 +626,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false
   };
   const palmTemplate = makePalm(0, 0, 10, 0);
   palmTemplate.position.set(0, 0, 0);
-  const streetlightTemplate = makeStreetlight(0);
+  const streetlightTemplate = makeStreetlight(0, bulbMaterial);
   streetlightTemplate.position.set(0, 0, 0);
   const chunks = new Map();
   let currentChunk = null;
@@ -645,6 +724,7 @@ export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false
   const origin = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
   const projectedSun = new THREE.Vector3();
+  const lightOffset = new THREE.Vector3();
   syncChunks(8);
   return {
     sampleGround(x, z) {
@@ -682,9 +762,49 @@ export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false
           palm.visible = distance < 180;
         }
       }
-      sunGlow.position.set(x + sunOffset.x, y + sunOffset.y, z + sunOffset.z);
+      sunGlow.position.set(x + sunDirAnimated.x, y + sunDirAnimated.y, z + sunDirAnimated.z);
+      moonGlow.position.set(x + moonDirAnimated.x, y + moonDirAnimated.y, z + moonDirAnimated.z);
       sunlight.target.position.set(x, y, z);
-      sunlight.position.copy(sunOffset).multiplyScalar(200 / -sunOffset.z).add(sunlight.target.position);
+      lightOffset.copy(sunDirAnimated).lerp(moonDirAnimated, nightMix);
+      sunlight.position.copy(lightOffset).multiplyScalar(200 / -lightOffset.z).add(sunlight.target.position);
+      if (nightMix > 0.001) {
+        const nearestLamps = Array.from(chunks.values(), (c) => c.lamp)
+          .sort((a, b) => Math.abs(a.position.z - z) - Math.abs(b.position.z - z));
+        for (let i = 0; i < lampLights.length; i++) {
+          const lamp = nearestLamps[i];
+          if (lamp) {
+            const dist = Math.abs(lamp.position.z - z);
+            const distFade = 1 - smoothstep((dist - 45) / 55);
+            lampLights[i].position.set(lamp.position.x - 1.6, lamp.position.y + 5.8, lamp.position.z);
+            lampLights[i].target.position.set(lamp.position.x - 5.5, lamp.position.y, lamp.position.z);
+            lampLights[i].intensity = nightMix * distFade * 190;
+          } else {
+            lampLights[i].intensity = 0;
+          }
+        }
+      } else {
+        for (const light of lampLights) light.intensity = 0;
+      }
+    },
+    setNight(value, sunSet = value, moonRise = value) {
+      nightMix = THREE.MathUtils.clamp(value, 0, 1);
+      sunSetMix = THREE.MathUtils.clamp(sunSet, 0, 1);
+      moonRiseMix = THREE.MathUtils.clamp(moonRise, 0, 1);
+      sunDirAnimated.lerpVectors(sunOffset, sunSetOffset, sunSetMix);
+      moonDirAnimated.lerpVectors(sunSetOffset, sunOffset, moonRiseMix);
+      nightUniform.value = nightMix;
+      bulbMaterial.color.copy(bulbDay).lerp(bulbNight, nightMix);
+      sunGlow.material.uniforms.fade.value = 1 - sunSetMix;
+      moonGlow.material.uniforms.fade.value = moonRiseMix * nightMix * 0.35;
+      hemisphere.color.copy(hemiSkyDay).lerp(hemiSkyNight, nightMix);
+      hemisphere.groundColor.copy(hemiGroundDay).lerp(hemiGroundNight, nightMix);
+      hemisphere.intensity = THREE.MathUtils.lerp(0.7, 0.18, nightMix);
+      sunlight.color.copy(sunColorDay).lerp(sunColorNight, nightMix);
+      sunlight.intensity = THREE.MathUtils.lerp(3.2, 0.22, nightMix);
+      scene.fog.color.copy(dayFog).lerp(nightFog, nightMix);
+      scene.fog.density = THREE.MathUtils.lerp(0.0042, 0.0040, nightMix);
+      scene.backgroundIntensity = THREE.MathUtils.lerp(0.04, 0.01, nightMix);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.08, 0.015, nightMix);
     },
     updateLensFlare(camera) {
       camera.updateMatrixWorld();
@@ -694,8 +814,8 @@ export function createWorld(scene, { sky, asphalt, ground, ocean, mobile = false
       const uniforms = lensFlare.material.uniforms;
       uniforms.sun.value.set(projectedSun.x, projectedSun.y);
       uniforms.aspect.value = camera.aspect;
-      uniforms.visibility.value = projectedSun.z >= -1 && projectedSun.z <= 1 &&
-        Math.abs(projectedSun.x) <= 1 && Math.abs(projectedSun.y) <= 1 ? 1 : 0;
+      uniforms.visibility.value = (projectedSun.z >= -1 && projectedSun.z <= 1 &&
+        Math.abs(projectedSun.x) <= 1 && Math.abs(projectedSun.y) <= 1 ? 1 : 0) * (1 - sunSetMix);
     },
   };
 }

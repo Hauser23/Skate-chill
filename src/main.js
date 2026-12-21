@@ -79,10 +79,12 @@ async function startGame() {
   const textureLoader = new THREE.TextureLoader();
   // El vídeo se descarga en paralelo pero NO bloquea el arranque: la VideoTexture
   // se actualiza sola cuando llega el primer frame.
-  const [sky, asphalt, ground, person, board] = await Promise.all([
+  const [sky, asphalt, ground, nightSky, moonTex, person, board] = await Promise.all([
     new HDRLoader().loadAsync(assetUrl('coastal-sunset.hdr')),
     textureLoader.loadAsync(assetUrl('street-asphalt-dark.jpg?v=4')),
     textureLoader.loadAsync(assetUrl('dry-ground.jpg')),
+    textureLoader.loadAsync(assetUrl('galaxia_noche.webp')),
+    textureLoader.loadAsync(assetUrl('luna.webp')),
     gltfLoader.loadAsync(assetUrl('person.glb')),
     gltfLoader.loadAsync(assetUrl('skateboard.glb')),
   ]);
@@ -98,8 +100,12 @@ async function startGame() {
     map.wrapS = map.wrapT = map === asphalt ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
     map.anisotropy = Math.min(mobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   }
+  nightSky.colorSpace = THREE.SRGBColorSpace;
+  nightSky.wrapS = THREE.MirroredRepeatWrapping;
+  nightSky.wrapT = THREE.ClampToEdgeWrapping;
+  moonTex.colorSpace = THREE.SRGBColorSpace;
   const wind = createWind();
-  const world = createWorld(scene, { sky, asphalt, ground, ocean, mobile });
+  const world = createWorld(scene, { sky, asphalt, ground, ocean, nightSky, moonTex, mobile });
   const sampleGround = world.sampleGround;
   const player = new SkatePhysics(sampleGround);
   const skater = createSkater(person, board, wind);
@@ -194,6 +200,7 @@ async function startGame() {
   const up = new THREE.Vector3(0, 1, 0);
   const normal = new THREE.Vector3();
   let playing = false;
+  let playTime = 0;
   const controls = createInputState(player, reset);
   const gestures = createTouchGestures(controls, () => window.innerWidth);
   const input = controls.input;
@@ -216,6 +223,8 @@ async function startGame() {
     player.reset();
     skater.reset();
     boostEffects.reset();
+    playTime = 0;
+    world.setNight(0);
     cameraHeading.value = 0;
     updateCamera(1, true);
   }
@@ -366,7 +375,8 @@ async function startGame() {
   let firstFrame = true;
   let lastSpeed = -1;
   function frame(now) {
-    const elapsed = Math.min((now - lastTime) / 1000, 0.05);
+    const rawElapsed = (now - lastTime) / 1000;
+    const elapsed = Math.min(rawElapsed, 0.05);
     lastTime = now;
     let remaining = elapsed;
     while (remaining > 0) {
@@ -385,6 +395,31 @@ async function startGame() {
     skater.update(elapsed, time, player, playing ? input : demoInput);
     updateCamera(elapsed);
     boostEffects.update(elapsed, time, player, input, camera, renderer.getPixelRatio());
+    if (playing) {
+      playTime += Math.min(rawElapsed, 0.25);
+      // Ciclo de 102 s: 32 s día, 10 s ocaso, 8 s sin sol ni luna, 10 s salida de luna, 32 s noche, 10 s amanecer.
+      const ease = (u) => 0.5 - 0.5 * Math.cos(Math.PI * THREE.MathUtils.clamp(u, 0, 1));
+      const cycle = playTime % 102;
+      let night = 0, sunSet = 0, moonRise = 0;
+      if (cycle < 32) {
+        night = 0; sunSet = 0; moonRise = 0;
+      } else if (cycle < 42) {
+        const k = ease((cycle - 32) / 10);
+        night = k * 0.65; sunSet = k; moonRise = 0;
+      } else if (cycle < 50) {
+        const k = ease((cycle - 42) / 8);
+        night = 0.65 + k * 0.23; sunSet = 1; moonRise = 0;
+      } else if (cycle < 60) {
+        const k = ease((cycle - 50) / 10);
+        night = 0.88 + k * 0.12; sunSet = 1; moonRise = k;
+      } else if (cycle < 92) {
+        night = 1; sunSet = 1; moonRise = 1;
+      } else {
+        const k = ease((cycle - 92) / 10);
+        night = 1 - k; sunSet = 1 - k; moonRise = 1 - k;
+      }
+      world.setNight(night, sunSet, moonRise);
+    }
     world.update(player.x, player.y, player.z, time, camera);
     world.updateLensFlare(camera);
     const kmh = String(Math.round(player.speed * 3.6));
